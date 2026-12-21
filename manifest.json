@@ -1,0 +1,32 @@
+{
+   "action": {
+      "default_popup": "popup.html",
+      "default_title": "ZoomSense"
+   },
+   "background": {
+      "service_worker": "background.js"
+   },
+   "content_scripts": [ {
+      "all_frames": false,
+      "js": [ "content.js" ],
+      "matches": [ "\u003Call_urls>" ],
+      "run_at": "document_start"
+   } ],
+   "description": "Automatically sets the right zoom level for each monitor. 100% on your laptop, 150% on your big screen — hands-free.",
+   "host_permissions": [ "\u003Call_urls>" ],
+   "icons": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+   },
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAndi5UHD+ShbYMVPZ/cmpHzO5V/CSWDxlPOi9+g0xs8MWYB1jBgFAdMmIMQxMNeiPzWCq+NdLZGQptQ0RHV6dcNP5D7VNNv3Wm4Mg3lUszuXdcxGJRXCxUzk4EmGRGsRoCKx91w4g4ztfbu/ZHDmienkTAjgGy2RK5u3wPboqqA8TcDCqg2AgBG/n83uvM32Dh6usCvdaDQrbT1EAQcutlDoKeGMeupBgLhfQ5HwJoZIJGPPwl3u4EN6+ThpN/5xRxADzYWha+l64D2+iTuMSemTX3gneMt5ju4NPYzZxTbJNM1DX3xvaW3G3nl7zxeRW5OJMOfkmKBm+czXUv4M7mQIDAQAB",
+   "manifest_version": 3,
+   "name": "ZoomSense",
+   "options_ui": {
+      "open_in_tab": true,
+      "page": "options.html"
+   },
+   "permissions": [ "tabs", "storage", "system.display", "windows", "alarms" ],
+   "update_url": "https://clients2.google.com/service/update2/crx",
+   "version": "1.1.0"
+}
