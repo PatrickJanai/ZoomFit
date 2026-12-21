@@ -4,7 +4,7 @@
 
 'use strict';
 
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5 };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [] };
 
 let cfg      = { ...DEFAULTS };
 let displays = [];
@@ -26,6 +26,11 @@ const forceApplyBtn  = $('forceApplyBtn');
 const saveMsg        = $('saveMsg');
 const diagOutput     = $('diagOutput');
 const refreshDiagBtn = $('refreshDiag');
+const siteModeInputs = document.querySelectorAll('input[name="siteMode"]');
+const siteListWrap   = $('siteListWrap');
+const siteInput      = $('siteInput');
+const siteAddBtn     = $('siteAddBtn');
+const siteListEl     = $('siteList');
 
 function fmt(v)   { return parseFloat(v).toFixed(2) + '×'; }
 function clamp(v) { return Math.max(0.25, Math.min(5.0, v)); }
@@ -182,6 +187,43 @@ function renderDisplayList() {
   });
 }
 
+// ── Zoom scope (site whitelist) ──────────────────────────────────────────────
+
+function renderSiteList() {
+  siteModeInputs.forEach((r) => { r.checked = (r.value === cfg.siteListMode); });
+  siteListWrap.hidden = cfg.siteListMode !== 'whitelist';
+
+  const list = cfg.siteList || [];
+  siteListEl.innerHTML = '';
+  if (!list.length) {
+    siteListEl.innerHTML = '<span class="site-empty">尚未添加任何网站 — 此模式下不会对任何网页应用缩放</span>';
+    return;
+  }
+  list.forEach((entry, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'site-chip';
+    chip.innerHTML = `
+      <span class="site-chip-code">${esc(entry)}</span>
+      <button class="site-chip-remove" data-idx="${i}" title="移除">×</button>`;
+    siteListEl.appendChild(chip);
+  });
+  siteListEl.querySelectorAll('.site-chip-remove').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cfg.siteList.splice(parseInt(btn.dataset.idx, 10), 1);
+      renderSiteList();
+    });
+  });
+}
+
+function addSite() {
+  const v = siteInput.value.trim();
+  if (!v) return;
+  if (!cfg.siteList) cfg.siteList = [];
+  if (!cfg.siteList.includes(v)) cfg.siteList.push(v);
+  siteInput.value = '';
+  renderSiteList();
+}
+
 // ── Save / Force ──────────────────────────────────────────────────────────────
 
 let saveMsgTimer;
@@ -228,6 +270,10 @@ async function runDiag() {
   h += row('外接显示器 ID', sw.externalDisplayId || '无', sw.externalDisplayId ? '' : 'warn');
   h += row('笔记本缩放', fmt(sw.laptopZoom));
   h += row('外接缩放', fmt(sw.externalZoom));
+  const modeTxt = sw.siteListMode === 'whitelist' ? '仅指定网站' : '所有网站';
+  const sites   = (sw.siteList || []).map(esc).join('、');
+  h += row('缩放范围', modeTxt, sw.siteListMode === 'whitelist' ? 'ok' : '');
+  h += row('网站列表', sites || '（空）', sw.siteListMode === 'whitelist' && !sites ? 'warn' : '');
 
   h += `<div class="diag-sl">已连接的显示器 (${dps.length})</div>`;
   dps.forEach((d) => {
@@ -283,8 +329,16 @@ async function init() {
   syncToggle();
   syncZoomUI();
   renderDisplayList();
+  renderSiteList();
   linkSliderNum(laptopRange, laptopZoomEl, 'laptopZoom');
   linkSliderNum(externalRange, externalZoomEl, 'externalZoom');
+  siteModeInputs.forEach((r) => r.addEventListener('change', () => {
+    if (r.checked) { cfg.siteListMode = r.value; renderSiteList(); }
+  }));
+  siteAddBtn.addEventListener('click', addSite);
+  siteInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addSite(); }
+  });
   saveBtn.addEventListener('click', handleSave);
   forceApplyBtn.addEventListener('click', handleForceApply);
   refreshBtn.addEventListener('click', async () => {

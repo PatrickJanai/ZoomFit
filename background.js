@@ -1,5 +1,10 @@
 /**
- * background.js — ZoomSense Service Worker v1.1.0
+ * background.js — ZoomSense Service Worker v1.2.0
+ *
+ * v1.2.0 变更：
+ *  新增  — 缩放范围（仅指定网站）：新增 siteListMode 与 siteList 设置。
+ *          在「仅指定网站」模式下，仅白名单命中的网站应用显示器缩放，
+ *          其余网站恢复到 100%。支持完整域名、子域名通配符（*.example.com）。
  *
  * v1.1.0 变更：
  *  新增  — 内容脚本集成：处理来自 content.js 的 WINDOW_MOVED 消息，
@@ -27,6 +32,8 @@ const DEFAULT_SETTINGS = {
   externalDisplayId: null,
   laptopZoom:        1.0,
   externalZoom:      1.5,
+  siteListMode:      'all',   // 'all' = 缩放所有网站；'whitelist' = 仅缩放指定网站
+  siteList:          [],      // 白名单域名/URL 列表
 };
 
 // ─── 设置门控 ────────────────────────────────────────────────────────────────
@@ -90,6 +97,82 @@ function getDesiredZoom(display, s) {
   if (!s.enabled || !display)                                   return null;
   if (s.externalDisplayId && display.id === s.externalDisplayId) return s.externalZoom;
   return s.laptopZoom;
+}
+
+// ─── 网站范围（白名单）逻辑 ────────────────────────────────────────────────────
+
+/**
+ * 判断某个 URL 是否命中网站白名单。
+ * 支持：完整域名 example.com、子域名 *.example.com、任意前缀 *foo.com、
+ * 以及带路径的完整 URL（仅取 hostname）。www. 前缀会被忽略。
+ */
+function matchesSiteList(url, list) {
+  if (!url || !Array.isArray(list) || !list.length) return false;
+
+  let host = '';
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch (_) {
+    host = String(url).split('/')[0].toLowerCase();
+  }
+  host = host.replace(/^www\./, '');
+
+  for (const raw of list) {
+    const entry = String(raw ?? '').trim().toLowerCase();
+    if (!entry) continue;
+
+    let patternHost = '';
+    try {
+      const u = new URL(entry.includes('://') ? entry : 'http://' + entry);
+      patternHost = u.hostname.toLowerCase().replace(/^www\./, '');
+    } catch (_) {
+      patternHost = entry.split('/')[0].replace(/^www\./, '');
+    }
+    if (!patternHost) continue;
+
+    if (patternHost.startsWith('*.')) {
+      const base = patternHost.slice(2);
+      if (host === base || host.endsWith('.' + base)) return true;
+    } else if (patternHost.startsWith('*')) {
+      if (host.endsWith(patternHost.slice(1))) return true;
+    } else if (host === patternHost) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function shouldZoomUrl(url, s) {
+  if (!s.siteListMode || s.siteListMode === 'all') return true; // 默认缩放所有
+  return matchesSiteList(url, s.siteList);
+}
+
+/**
+ * 网站列表签名，用于缓存变更检测 —— 列表或模式变化时强制重新应用。
+ */
+function siteListSignature(s) {
+  return (s.siteListMode || 'all') + '::' + ((s.siteList || []).slice().sort().join('\u0001'));
+}
+
+/**
+ * 针对具体标签页计算期望缩放值。
+ * 与 getDesiredZoom 的区别：在「仅指定网站」模式下，未命中的标签页
+ * 期望值为 1.0（恢复 100% 缩放）。
+ */
+function getDesiredZoomForTab(tab, display, s) {
+  const base = getDesiredZoom(display, s);
+  if (base === null) return null;
+  return shouldZoomUrl(tab?.url, s) ? base : 1.0;
+}
+
+/** 安全读取标签页 —— 标签页关闭时返回 null 而非抛错。 */
+function getTab(tabId) {
+  return new Promise((resolve) => {
+    chrome.tabs.get(tabId, (tab) => {
+      if (chrome.runtime.lastError) resolve(null);
+      else resolve(tab);
+    });
+  });
 }
 
 // ─── 缩放应用 ─────────────────────────────────────────────────────────────────
@@ -158,13 +241,22 @@ async function applyZoomForWindow(windowId) {
 
     if (!win || win.type !== 'normal') return;
 
-    const displays    = await getDisplays();
-    const display     = getDisplayForWindow(win, displays);
-    const desiredZoom = getDesiredZoom(display, settings);
-    if (desiredZoom === null) return;
+    const displays = await getDisplays();
+    const display  = getDisplayForWindow(win, displays);
+    const baseZoom = getDesiredZoom(display, settings);
+    if (baseZoom === null) return;
 
-    windowStateCache.set(windowId, { displayId: display?.id, appliedZoom: desiredZoom });
-    await Promise.all((win.tabs || []).map((t) => applyZoomToTab(t.id, desiredZoom)));
+    windowStateCache.set(windowId, {
+      displayId:   display?.id,
+      appliedZoom: baseZoom,
+      siteSig:     siteListSignature(settings),
+    });
+
+    const jobs = (win.tabs || []).map((t) => {
+      const z = getDesiredZoomForTab(t, display, settings);
+      return z === null ? null : applyZoomToTab(t.id, z);
+    }).filter(Boolean);
+    await Promise.all(jobs);
 
   } catch (err) {
     console.debug(`[ZS] 窗口 ${windowId}: ${err.message}`);
@@ -184,20 +276,21 @@ async function applyZoomForTab(tabId, windowId) {
   if (!settings.enabled) return;
 
   try {
-    const [win, displays] = await Promise.all([
+    const [tab, win] = await Promise.all([
+      getTab(tabId),
       new Promise((resolve, reject) => {
         chrome.windows.get(windowId, { populate: false }, (w) => {
           if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
           else resolve(w);
         });
       }),
-      getDisplays(),
     ]);
 
     if (!win || win.type !== 'normal') return;
 
+    const displays    = await getDisplays();
     const display     = getDisplayForWindow(win, displays);
-    const desiredZoom = getDesiredZoom(display, settings);
+    const desiredZoom = getDesiredZoomForTab(tab || {}, display, settings);
     if (desiredZoom === null) return;
 
     await applyZoomToTab(tabId, desiredZoom);
@@ -219,22 +312,29 @@ async function checkAllWindows() {
     new Promise((r) => chrome.windows.getAll({ populate: true }, r)),
   ]);
 
+  const siteSig = siteListSignature(settings);
+
   for (const win of windows) {
     if (win.type !== 'normal') continue;
-    const display     = getDisplayForWindow(win, displays);
+    const display  = getDisplayForWindow(win, displays);
     if (!display) continue;
-    const desiredZoom = getDesiredZoom(display, settings);
-    if (desiredZoom === null) continue;
+    const baseZoom = getDesiredZoom(display, settings);
+    if (baseZoom === null) continue;
 
-    const prev        = windowStateCache.get(win.id);
-    const isNew       = !prev;
+    const prev         = windowStateCache.get(win.id);
+    const isNew        = !prev;
     const movedDisplay = prev?.displayId   !== display.id;
-    const zoomChanged  = prev?.appliedZoom !== desiredZoom;
+    const zoomChanged  = prev?.appliedZoom !== baseZoom;
+    const siteChanged  = prev?.siteSig     !== siteSig;
 
-    windowStateCache.set(win.id, { displayId: display.id, appliedZoom: desiredZoom });
+    windowStateCache.set(win.id, { displayId: display.id, appliedZoom: baseZoom, siteSig });
 
-    if (isNew || movedDisplay || zoomChanged) {
-      await Promise.all((win.tabs || []).map((t) => applyZoomToTab(t.id, desiredZoom)));
+    if (isNew || movedDisplay || zoomChanged || siteChanged) {
+      const jobs = (win.tabs || []).map((t) => {
+        const z = getDesiredZoomForTab(t, display, settings);
+        return z === null ? null : applyZoomToTab(t.id, z);
+      }).filter(Boolean);
+      await Promise.all(jobs);
     }
   }
 }
@@ -313,7 +413,7 @@ chrome.system.display.onDisplayChanged.addListener(async () => {
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
-  if (!['enabled','externalDisplayId','laptopZoom','externalZoom'].some((k) => k in changes)) return;
+  if (!['enabled','externalDisplayId','laptopZoom','externalZoom','siteListMode','siteList'].some((k) => k in changes)) return;
   settings = await loadSettings();
   // 将 appliedZoom 置空，使每个窗口在下一次检查时重新评估
   for (const [id, s] of windowStateCache) windowStateCache.set(id, { ...s, appliedZoom: null });
@@ -363,8 +463,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const win of windows) {
         if (win.type !== 'normal') continue;
         const display     = getDisplayForWindow(win, displays);
-        const desiredZoom = display ? getDesiredZoom(display, settings) : null;
         const active      = (win.tabs || []).find((t) => t.active);
+        const desiredZoom = display
+          ? (active ? getDesiredZoomForTab(active, display, settings) : getDesiredZoom(display, settings))
+          : null;
         let actualZoom    = null;
         if (active) {
           actualZoom = await new Promise((r) => {
