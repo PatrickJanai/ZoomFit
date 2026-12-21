@@ -27,7 +27,6 @@ const laptopPlus       = $('laptopPlus');
 const externalMinus    = $('externalMinus');
 const externalPlus     = $('externalPlus');
 const presets          = $('presets');
-const applyBtn         = $('applyBtn');
 const settingsBtn      = $('settingsBtn');
 const diagBtn          = $('diagBtn');
 const toast            = $('toast');
@@ -114,13 +113,11 @@ function render() {
 }
 
 async function applyNow() {
-  applyBtn.classList.add('pressing');
   await saveCfg(cfg);
   await sendMsg('FORCE_CHECK');
-  setTimeout(() => applyBtn.classList.remove('pressing'), 180);
-  showToast('✓ 缩放已应用到所有窗口');
   diag = await sendMsg('GET_DIAGNOSTICS');
   render();
+  showToast('✓ 缩放已应用到所有窗口');
 }
 
 enabledToggle.addEventListener('change', async () => {
@@ -134,17 +131,16 @@ toggleTrack.addEventListener('click', () => {
   enabledToggle.dispatchEvent(new Event('change'));
 });
 
-laptopMinus.addEventListener('click',   () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   - STEP); render(); });
-laptopPlus.addEventListener('click',    () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   + STEP); render(); });
-externalMinus.addEventListener('click', () => { cfg.externalZoom = clamp(cfg.externalZoom - STEP); render(); });
-externalPlus.addEventListener('click',  () => { cfg.externalZoom = clamp(cfg.externalZoom + STEP); render(); });
+laptopMinus.addEventListener('click',   () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   - STEP); render(); applyNow(); });
+laptopPlus.addEventListener('click',    () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   + STEP); render(); applyNow(); });
+externalMinus.addEventListener('click', () => { cfg.externalZoom = clamp(cfg.externalZoom - STEP); render(); applyNow(); });
+externalPlus.addEventListener('click',  () => { cfg.externalZoom = clamp(cfg.externalZoom + STEP); render(); applyNow(); });
 
 presets.addEventListener('click', (e) => {
   const b = e.target.closest('.pbtn');
-  if (b) { cfg.externalZoom = parseFloat(b.dataset.zoom); render(); }
+  if (b) { cfg.externalZoom = parseFloat(b.dataset.zoom); render(); applyNow(); }
 });
 
-applyBtn.addEventListener('click', applyNow);
 settingsBtn.addEventListener('click', () => { chrome.runtime.openOptionsPage(); window.close(); });
 diagBtn.addEventListener('click',     () => { chrome.runtime.openOptionsPage(); window.close(); });
 

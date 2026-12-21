@@ -323,42 +323,6 @@ body {
 }
 .pbtn.on::before { background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, transparent 100%); }
 
-/* ── APPLY BUTTON ───────────────────────────────────────────────────────── */
-.apply-btn {
-  width: 100%;
-  padding: 12px 16px;
-  background: linear-gradient(145deg, #A8C8E8, var(--blue));
-  border: none; border-radius: var(--rpill);
-  font-family: inherit; font-size: 13px; font-weight: 800;
-  letter-spacing: 1.3px; text-transform: uppercase;
-  color: #fff;
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin-bottom: 10px;
-  position: relative; overflow: hidden;
-  box-shadow:
-    5px 5px 12px var(--dk), -3px -3px 8px var(--lt),
-    0 0 22px rgba(79,93,236,0.28), 0 0 7px rgba(134,168,207,0.5);
-  transition: box-shadow 0.15s, transform 0.1s, background 0.15s;
-  -webkit-tap-highlight-color: transparent;
-}
-.apply-btn::before {
-  content: '';
-  position: absolute; top: 0; left: 0; right: 0; height: 50%;
-  background: linear-gradient(180deg, rgba(255,255,255,0.30) 0%, transparent 100%);
-  border-radius: var(--rpill) var(--rpill) 0 0; pointer-events: none;
-}
-.apply-btn:hover {
-  background: linear-gradient(145deg, #9ABDE0, #6898C4);
-  box-shadow: 6px 6px 14px var(--dk), -4px -4px 10px var(--lt),
-              0 0 30px rgba(79,93,236,0.38), 0 0 10px rgba(134,168,207,0.55);
-}
-.apply-btn:active, .apply-btn.pressing {
-  transform: scale(0.97);
-  box-shadow: var(--dn), 0 0 12px rgba(79,93,236,0.22);
-  background: linear-gradient(145deg, #7AAAD0, #5888B4);
-}
-
 /* ── FOOTER ─────────────────────────────────────────────────────────────── */
 .footer { display: flex; align-items: center; justify-content: center; gap: 4px; }
 
