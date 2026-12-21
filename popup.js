@@ -4,7 +4,7 @@
 
 'use strict';
 
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5 };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, presets: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0] };
 const STEP = 0.01, MIN = 0.25, MAX = 5.0;
 
 let cfg  = { ...DEFAULTS };
@@ -27,8 +27,8 @@ const laptopPlus       = $('laptopPlus');
 const externalMinus    = $('externalMinus');
 const externalPlus     = $('externalPlus');
 const presets          = $('presets');
+const presetsHeader    = $('presetsHeader');
 const settingsBtn      = $('settingsBtn');
-const diagBtn          = $('diagBtn');
 const toast            = $('toast');
 
 function fmt(v) { return Math.round(parseFloat(v) * 100) + '%'; }
@@ -48,6 +48,63 @@ function sendMsg(type) {
   return new Promise((r) => chrome.runtime.sendMessage({ type }, (resp) => {
     chrome.runtime.lastError; r(resp ?? null);
   }));
+}
+
+function renderPresets() {
+  presets.innerHTML = '';
+  const list = Array.isArray(cfg.presets) ? cfg.presets : [];
+  const empty = list.length === 0;
+  presetsHeader.hidden = empty;
+  presets.hidden       = empty;
+  list.forEach((z) => {
+    const v = clamp(parseFloat(z));
+    if (isNaN(v)) return;
+    const b = document.createElement('button');
+    b.className = 'pbtn';
+    b.dataset.zoom = String(v);
+    b.textContent = fmt(v);
+    b.classList.toggle('on', Math.abs(v - cfg.externalZoom) < 0.01);
+    presets.appendChild(b);
+  });
+}
+
+function editZoom(el, key) {
+  if (el.querySelector('.zoom-edit')) return; // 已在编辑中
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = 25;
+  input.max = 500;
+  input.step = 1;
+  input.value = Math.round(cfg[key] * 100);
+  input.className = 'zoom-edit';
+  input.inputMode = 'numeric';
+
+  el.textContent = '';
+  el.appendChild(input);
+
+  let done = false;
+  function commit() {
+    if (done) return;
+    done = true;
+    const p = parseInt(input.value, 10);
+    if (!isNaN(p)) cfg[key] = clamp(p / 100);
+    render();
+    applyNow();
+  }
+  function cancel() {
+    if (done) return;
+    done = true;
+    render();
+  }
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+  });
+
+  input.focus();
+  input.select();
 }
 
 function render() {
@@ -107,9 +164,7 @@ function render() {
     statusText.textContent = '未检测到窗口';
   }
 
-  presets.querySelectorAll('.pbtn').forEach((b) => {
-    b.classList.toggle('on', Math.abs(parseFloat(b.dataset.zoom) - cfg.externalZoom) < 0.01);
-  });
+  renderPresets();
 }
 
 async function applyNow() {
@@ -117,7 +172,7 @@ async function applyNow() {
   await sendMsg('FORCE_CHECK');
   diag = await sendMsg('GET_DIAGNOSTICS');
   render();
-  showToast('✓ 缩放已应用到所有窗口');
+  showToast('✓ 缩放已应用到窗口');
 }
 
 enabledToggle.addEventListener('change', async () => {
@@ -136,13 +191,17 @@ laptopPlus.addEventListener('click',    () => { cfg.laptopZoom   = clamp(cfg.lap
 externalMinus.addEventListener('click', () => { cfg.externalZoom = clamp(cfg.externalZoom - STEP); render(); applyNow(); });
 externalPlus.addEventListener('click',  () => { cfg.externalZoom = clamp(cfg.externalZoom + STEP); render(); applyNow(); });
 
+laptopCardZoom.addEventListener('click', () => editZoom(laptopCardZoom, 'laptopZoom'));
+externalCardZoom.addEventListener('click', () => {
+  if (cfg.externalDisplayId) editZoom(externalCardZoom, 'externalZoom');
+});
+
 presets.addEventListener('click', (e) => {
   const b = e.target.closest('.pbtn');
   if (b) { cfg.externalZoom = parseFloat(b.dataset.zoom); render(); applyNow(); }
 });
 
 settingsBtn.addEventListener('click', () => { chrome.runtime.openOptionsPage(); window.close(); });
-diagBtn.addEventListener('click',     () => { chrome.runtime.openOptionsPage(); window.close(); });
 
 async function init() {
   [cfg, diag] = await Promise.all([loadCfg(), sendMsg('GET_DIAGNOSTICS')]);

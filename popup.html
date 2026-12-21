@@ -49,7 +49,7 @@
         </svg>
       </div>
       <div class="dcard-name">主显示器</div>
-      <div class="dcard-zoom" id="laptopCardZoom">100%</div>
+      <div class="dcard-zoom" id="laptopCardZoom" title="点击修改">100%</div>
     </div>
 
     <div class="cards-arrow">
@@ -68,7 +68,7 @@
         </svg>
       </div>
       <div class="dcard-name" id="externalCardName">副显示器</div>
-      <div class="dcard-zoom" id="externalCardZoom">150%</div>
+      <div class="dcard-zoom" id="externalCardZoom" title="点击修改">150%</div>
     </div>
   </div>
 
@@ -111,18 +111,11 @@
   </div>
 
   <!-- PRESETS --------------------------------------------------------------- -->
-  <div class="presets-header">
+  <div class="presets-header" id="presetsHeader">
     <span class="presets-title">快速预设</span>
     <span class="presets-hint">→ 副显示器</span>
   </div>
-  <div class="presets" id="presets">
-    <button class="pbtn" data-zoom="0.75">75%</button>
-    <button class="pbtn" data-zoom="1.0">100%</button>
-    <button class="pbtn" data-zoom="1.25">125%</button>
-    <button class="pbtn" data-zoom="1.5">150%</button>
-    <button class="pbtn" data-zoom="1.75">175%</button>
-    <button class="pbtn" data-zoom="2.0">200%</button>
-  </div>
+  <div class="presets" id="presets"></div>
 
   <!-- FOOTER ---------------------------------------------------------------- -->
   <div class="footer">
@@ -131,15 +124,7 @@
         <circle cx="6.5" cy="6.5" r="2" stroke="currentColor" stroke-width="1.4"/>
         <path d="M6.5 1v1.2M6.5 10.8V12M1 6.5h1.2M10.8 6.5H12M2.9 2.9l.85.85M9.25 9.25l.85.85M9.25 3.75l-.85.85M3.75 9.25l-.85.85" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
       </svg>
-      完整设置
-    </button>
-    <div class="foot-sep"></div>
-    <button class="foot-btn" id="diagBtn">
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-        <rect x="1" y="1" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/>
-        <path d="M3.5 8.5L5.5 6l1.5 2 2.5-4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      诊断
+      设置
     </button>
   </div>
 

@@ -303,6 +303,57 @@ body {
 }
 .site-chip-remove:hover { color: #A02828; box-shadow: var(--dn-s); }
 
+/* ── PRESET EDITOR (popup 快速预设) ─────────────────────────────────────── */
+.preset-editor {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px; margin-bottom: 14px;
+}
+.preset-cell {
+  position: relative;
+  display: flex; align-items: center; gap: 2px;
+  background: var(--s1); border-radius: var(--r8);
+  box-shadow: var(--up-s); padding: 5px 4px;
+  transition: box-shadow 0.13s, background 0.13s, opacity 0.13s;
+  overflow: hidden;
+}
+.preset-cell::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 50%;
+  background: linear-gradient(180deg,rgba(255,255,255,0.5) 0%,transparent 100%);
+  border-radius: var(--r8) var(--r8) 0 0; pointer-events: none;
+}
+.preset-cell.dragging  { opacity: 0.45; }
+.preset-cell.drag-over { box-shadow: var(--dn-s), 0 0 0 2px rgba(134,168,207,0.5); }
+
+.preset-grip {
+  display: flex; align-items: center; justify-content: center;
+  width: 12px; flex-shrink: 0; border: none; background: transparent;
+  color: var(--txt-3); cursor: grab; padding: 0; line-height: 1;
+}
+.preset-grip:active { cursor: grabbing; }
+.preset-grip svg { display: block; }
+
+.preset-num {
+  width: 100%; min-width: 0; padding: 4px 2px;
+  background: var(--bg); border: none; border-radius: var(--r8);
+  box-shadow: var(--in);
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  color: var(--txt); text-align: center; outline: none;
+  -moz-appearance: textfield;
+}
+.preset-num::-webkit-inner-spin-button,
+.preset-num::-webkit-outer-spin-button { -webkit-appearance: none; }
+.preset-num:focus { box-shadow: var(--in), 0 0 0 2px rgba(134,168,207,0.4); }
+
+.preset-remove {
+  width: 14px; height: 14px; border: none; border-radius: 50%;
+  background: var(--s0); color: var(--txt-3);
+  font-size: 11px; line-height: 1; cursor: pointer; padding: 0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--in); transition: color 0.12s, box-shadow 0.12s;
+}
+.preset-remove:hover { color: #A02828; box-shadow: var(--dn-s); }
+
 /* ── DISPLAY LIST ─────────────────────────────────────────────────────────── */
 .display-list { display: flex; flex-direction: column; gap: 10px; }
 

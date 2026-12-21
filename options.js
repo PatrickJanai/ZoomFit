@@ -4,7 +4,8 @@
 
 'use strict';
 
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [] };
+const DEFAULT_PRESETS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [], presets: [...DEFAULT_PRESETS] };
 
 let cfg      = { ...DEFAULTS };
 let displays = [];
@@ -31,11 +32,25 @@ const siteInput      = $('siteInput');
 const siteType       = $('siteType');
 const siteAddBtn     = $('siteAddBtn');
 const siteListEl     = $('siteList');
+const presetEditor   = $('presetEditor');
+const presetAddBtn   = $('presetAddBtn');
+const presetResetBtn = $('presetResetBtn');
 
 function fmt(v)   { return pct(v) + '%'; }
 function pct(v)   { return Math.round(parseFloat(v) * 100); }
 function clamp(v) { return Math.max(0.25, Math.min(5.0, v)); }
 function esc(s)   { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function normalizePresets(arr) {
+  const out = [];
+  (Array.isArray(arr) ? arr : []).forEach((z) => {
+    const v = parseFloat(z);
+    if (isNaN(v)) return;
+    const c = Math.round(clamp(v) * 100) / 100;
+    if (!out.some((x) => Math.abs(x - c) < 0.005)) out.push(c);
+  });
+  return out; // 保持用户拖动后的顺序，不自动排序
+}
 
 function loadCfg()  { return new Promise((r) => chrome.storage.local.get(DEFAULTS, r)); }
 function saveCfg(s) { return new Promise((r) => chrome.storage.local.set(s, r)); }
@@ -269,6 +284,118 @@ function addSite() {
   persist();
 }
 
+// ── Quick presets (弹出面板「快速预设」) ─────────────────────────────────────
+
+function renderPresetEditor() {
+  if (!Array.isArray(cfg.presets)) cfg.presets = [...DEFAULT_PRESETS];
+  presetEditor.innerHTML = '';
+
+  if (!cfg.presets.length) {
+    presetEditor.innerHTML = '<p class="site-empty">暂无预设</p>';
+    return;
+  }
+
+  cfg.presets.forEach((z, i) => {
+    const v = clamp(parseFloat(z));
+    const cell = document.createElement('div');
+    cell.className = 'preset-cell';
+    cell.dataset.idx = String(i);
+    cell.innerHTML = `
+      <span class="preset-grip" title="拖动排序" draggable="true">
+        <svg width="6" height="14" viewBox="0 0 6 14" fill="none">
+          <circle cx="1.5" cy="2" r="1.3" fill="currentColor"/>
+          <circle cx="4.5" cy="2" r="1.3" fill="currentColor"/>
+          <circle cx="1.5" cy="7" r="1.3" fill="currentColor"/>
+          <circle cx="4.5" cy="7" r="1.3" fill="currentColor"/>
+          <circle cx="1.5" cy="12" r="1.3" fill="currentColor"/>
+          <circle cx="4.5" cy="12" r="1.3" fill="currentColor"/>
+        </svg>
+      </span>
+      <input type="number" class="preset-num" min="25" max="500" step="1"
+             value="${Math.round(v * 100)}" data-idx="${i}" inputmode="numeric">
+      <button class="preset-remove" data-idx="${i}" title="移除">×</button>`;
+    presetEditor.appendChild(cell);
+  });
+
+  presetEditor.querySelectorAll('.preset-num').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const idx = parseInt(inp.dataset.idx, 10);
+      const p   = parseInt(inp.value, 10);
+      if (!isNaN(p) && p >= 25 && p <= 500) cfg.presets[idx] = p / 100;
+    });
+    inp.addEventListener('blur', () => {
+      cfg.presets = normalizePresets(cfg.presets);
+      renderPresetEditor();
+      persist();
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+    });
+  });
+
+  presetEditor.querySelectorAll('.preset-remove').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.idx, 10);
+      if (idx >= 0 && idx < cfg.presets.length) cfg.presets.splice(idx, 1);
+      cfg.presets = normalizePresets(cfg.presets);
+      renderPresetEditor();
+      persist();
+    });
+  });
+
+  let dragIdx = null;
+  presetEditor.querySelectorAll('.preset-grip').forEach((grip) => {
+    grip.addEventListener('dragstart', (e) => {
+      dragIdx = parseInt(grip.closest('.preset-cell').dataset.idx, 10);
+      grip.closest('.preset-cell').classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(dragIdx)); } catch (_) {}
+    });
+    grip.addEventListener('dragend', () => {
+      presetEditor.querySelectorAll('.preset-cell').forEach((c) => c.classList.remove('dragging', 'drag-over'));
+      dragIdx = null;
+    });
+  });
+
+  presetEditor.querySelectorAll('.preset-cell').forEach((cell) => {
+    cell.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      presetEditor.querySelectorAll('.preset-cell').forEach((c) => c.classList.remove('drag-over'));
+      cell.classList.add('drag-over');
+    });
+    cell.addEventListener('drop', (e) => {
+      e.preventDefault();
+      presetEditor.querySelectorAll('.preset-cell').forEach((c) => c.classList.remove('drag-over'));
+      const to = parseInt(cell.dataset.idx, 10);
+      if (dragIdx == null || dragIdx === to) return;
+      const [moved] = cfg.presets.splice(dragIdx, 1);
+      cfg.presets.splice(to, 0, moved);
+      renderPresetEditor();
+      persist();
+    });
+  });
+}
+
+function addPreset() {
+  if (!Array.isArray(cfg.presets)) cfg.presets = [];
+  let v = 1.0;
+  const used = new Set(cfg.presets.map((z) => Math.round(parseFloat(z) * 100)));
+  for (let p = 25; p <= 500; p += 25) {
+    if (!used.has(p)) { v = p / 100; break; }
+  }
+  cfg.presets.push(v);
+  cfg.presets = normalizePresets(cfg.presets);
+  renderPresetEditor();
+  persist();
+}
+
+function resetPresets() {
+  cfg.presets = [...DEFAULT_PRESETS];
+  renderPresetEditor();
+  persist();
+}
+
 // ── Auto-save / Force apply ──────────────────────────────────────────────
 
 let saveMsgTimer;
@@ -288,6 +415,7 @@ function snapshot(s) {
     externalZoom: s.externalZoom,
     siteListMode: s.siteListMode,
     siteList: s.siteList,
+    presets: normalizePresets(s.presets),
   });
 }
 
@@ -343,6 +471,7 @@ async function runDiag() {
   }).filter(Boolean).join('、');
   h += row('缩放范围', modeTxt, sw.siteListMode === 'whitelist' ? 'ok' : '');
   h += row('网站列表', sites || '（空）', sw.siteListMode === 'whitelist' && !sites ? 'warn' : '');
+  h += row('快速预设', (sw.presets || []).map((z) => fmt(z)).join('、') || '（空）');
 
   h += `<div class="diag-sl">已连接的显示器 (${dps.length})</div>`;
   dps.forEach((d) => {
@@ -396,17 +525,21 @@ async function fetchDisplays() {
 
 async function init() {
   [cfg, displays] = await Promise.all([loadCfg(), fetchDisplays()]);
+  cfg.presets = normalizePresets(cfg.presets);
   persistedSnap = snapshot(cfg);
   syncToggle();
   syncZoomUI();
   renderDisplayList();
   renderSiteList();
+  renderPresetEditor();
   linkSliderNum(laptopRange, laptopZoomEl, 'laptopZoom');
   linkSliderNum(externalRange, externalZoomEl, 'externalZoom');
   siteModeInputs.forEach((r) => r.addEventListener('change', () => {
     if (r.checked) { cfg.siteListMode = r.value; renderSiteList(); persist(); }
   }));
   siteAddBtn.addEventListener('click', addSite);
+  presetAddBtn.addEventListener('click', addPreset);
+  presetResetBtn.addEventListener('click', resetPresets);
   siteInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); addSite(); }
   });
