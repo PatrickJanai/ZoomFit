@@ -222,6 +222,12 @@ themeBtn.addEventListener('click', async () => {
   await saveCfg({ theme: cfg.theme });
 });
 
+// 其他页面（设置页/弹窗）切换主题时，实时同步本页面，避免主题被旧的 cfg.theme 覆盖。
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.theme) return;
+  applyTheme(changes.theme.newValue);
+});
+
 async function init() {
   [cfg, diag] = await Promise.all([loadCfg(), sendMsg('GET_DIAGNOSTICS')]);
   applyTheme(cfg.theme);
