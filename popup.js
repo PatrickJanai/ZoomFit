@@ -68,11 +68,11 @@ function render() {
   if (diag && cfg.externalDisplayId) {
     const d = diag.displays.find((x) => x.id === cfg.externalDisplayId);
     if (d) {
-      const n = (d.name || '外接显示器').replace(/\(.*?\)/g, '').trim();
+      const n = (d.name || '副显示器').replace(/\(.*?\)/g, '').trim();
       externalCardName.textContent = n.length > 11 ? n.slice(0, 10) + '…' : n;
     }
   } else {
-    externalCardName.textContent = '外接显示器';
+    externalCardName.textContent = '副显示器';
   }
 
   let activeDisplayId = null;
@@ -96,13 +96,13 @@ function render() {
     statusText.textContent = '检测中…';
   } else if (!cfg.externalDisplayId) {
     statusBar.className = 'status-bar s-warn';
-    statusText.textContent = '未设置外接显示器 — 请打开完整设置';
+    statusText.textContent = '未设置副显示器 — 请打开完整设置';
   } else if (onExt) {
     statusBar.className = 'status-bar s-ext';
-    statusText.textContent = `外接显示器 → ${fmt(cfg.externalZoom)} 缩放生效中`;
+    statusText.textContent = `副显示器 → ${fmt(cfg.externalZoom)} 缩放生效中`;
   } else if (onLaptop) {
     statusBar.className = 'status-bar s-laptop';
-    statusText.textContent = `笔记本显示器 → ${fmt(cfg.laptopZoom)} 缩放生效中`;
+    statusText.textContent = `主显示器 → ${fmt(cfg.laptopZoom)} 缩放生效中`;
   } else {
     statusBar.className = 'status-bar';
     statusText.textContent = '未检测到窗口';

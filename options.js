@@ -52,12 +52,12 @@ function updateStatus() {
     statusText.textContent = '扩展已禁用 — 不会进行任何缩放更改';
   } else if (!cfg.externalDisplayId) {
     statusBar.className = 'status-bar s-warn';
-    statusText.textContent = '已启用 — 请在下方选择外接显示器';
+    statusText.textContent = '已启用 — 请在下方选择副显示器';
   } else {
     const d = displays.find((x) => x.id === cfg.externalDisplayId);
     const name = d ? (d.name || cfg.externalDisplayId) : cfg.externalDisplayId;
     statusBar.className = 'status-bar s-ext';
-    statusText.textContent = `已启用 — "${esc(name)}" 为外接显示器 (${fmt(cfg.externalZoom)})`;
+    statusText.textContent = `已启用 — "${esc(name)}" 为副显示器 (${fmt(cfg.externalZoom)})`;
   }
 }
 
@@ -169,7 +169,7 @@ function renderDisplayList() {
         <div class="disp-name-row">
           <span class="disp-name">${esc(d.name || '显示器')}</span>
           ${d.isPrimary ? '<span class="badge badge-primary">主屏</span>' : ''}
-          ${isSel       ? '<span class="badge badge-external">外接</span>' : ''}
+          ${isSel       ? '<span class="badge badge-external">副屏</span>' : ''}
         </div>
         <div class="disp-meta">
           <span>${b.width} × ${b.height}</span>
@@ -179,7 +179,7 @@ function renderDisplayList() {
         </div>
       </div>
       <button class="btn-ext${isSel?' sel':''}" data-id="${esc(d.id)}">
-        ${isSel ? '✓ 外接' : '设为外接'}
+        ${isSel ? '✓ 副屏' : '设为副屏'}
       </button>`;
 
     displayList.appendChild(card);
@@ -332,9 +332,9 @@ async function runDiag() {
 
   h += `<div class="diag-sl">Service Worker 中的设置</div>`;
   h += row('已启用', sw.enabled ? '是' : '否（缩放已暂停）', sw.enabled ? 'ok' : 'warn');
-  h += row('外接显示器 ID', sw.externalDisplayId || '无', sw.externalDisplayId ? '' : 'warn');
-  h += row('笔记本缩放', fmt(sw.laptopZoom));
-  h += row('外接缩放', fmt(sw.externalZoom));
+  h += row('副显示器 ID', sw.externalDisplayId || '无', sw.externalDisplayId ? '' : 'warn');
+  h += row('主显示器缩放', fmt(sw.laptopZoom));
+  h += row('副显示器缩放', fmt(sw.externalZoom));
   const modeTxt = sw.siteListMode === 'whitelist' ? '仅指定网站' : '所有网站';
   const sites   = (sw.siteList || []).map((it) => {
     const r = parseRule(it);
@@ -349,7 +349,7 @@ async function runDiag() {
     h += row(
       `<span class="mono">${esc(d.id)}</span>`,
       `${esc(d.name||'?')} — ${d.bounds.width}×${d.bounds.height} @ (${d.bounds.left},${d.bounds.top}) ×${d.deviceScaleFactor||1}`
-      + (isExt ? ' <span class="tag tag-ext">外接</span>' : '')
+      + (isExt ? ' <span class="tag tag-ext">副屏</span>' : '')
       + (d.isPrimary ? ' <span class="tag" style="background:rgba(255,255,255,0.4);color:var(--txt-3)">主屏</span>' : '')
     );
   });
