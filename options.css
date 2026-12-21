@@ -254,7 +254,7 @@ body {
   font-family: 'Courier New', monospace; font-size: 10px; color: var(--txt-2);
 }
 
-.site-input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.site-input-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .clay-input {
   flex: 1; padding: 8px 12px;
   background: var(--bg); border: none; border-radius: var(--r8);
@@ -264,6 +264,15 @@ body {
 }
 .clay-input::placeholder { color: var(--txt-3); font-weight: 600; }
 .clay-input:focus { box-shadow: var(--in), 0 0 0 2px rgba(134,168,207,0.4); }
+
+.clay-select {
+  padding: 8px 10px;
+  background: var(--bg); border: none; border-radius: var(--r8);
+  box-shadow: var(--in);
+  font-family: inherit; font-size: 12px; font-weight: 700; color: var(--txt-2);
+  outline: none; cursor: pointer; flex-shrink: 0;
+}
+.clay-select:focus { box-shadow: var(--in), 0 0 0 2px rgba(134,168,207,0.4); }
 
 .site-list { display: flex; flex-wrap: wrap; gap: 7px; min-height: 8px; }
 .site-empty { width: 100%; text-align: center; color: var(--txt-3); font-size: 11px; padding: 12px 0; }
@@ -282,6 +291,12 @@ body {
   border-radius: var(--rpill) var(--rpill) 0 0; pointer-events: none;
 }
 .site-chip-code { font-family: 'Courier New', monospace; font-size: 11px; color: var(--blue-dk); }
+.site-chip-type {
+  font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
+  padding: 2px 6px; border-radius: var(--rpill);
+  background: rgba(134,168,207,0.2); color: var(--blue-dk);
+  text-transform: uppercase;
+}
 .site-chip-remove {
   width: 18px; height: 18px; border: none; border-radius: 50%;
   background: var(--s0); color: var(--txt-3);

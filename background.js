@@ -4,7 +4,8 @@
  * v1.2.0 变更：
  *  新增  — 缩放范围（仅指定网站）：新增 siteListMode 与 siteList 设置。
  *          在「仅指定网站」模式下，仅白名单命中的网站应用显示器缩放，
- *          其余网站恢复到 100%。支持完整域名、子域名通配符（*.example.com）。
+ *          其余网站恢复到 100%。匹配规则支持 DOMAIN（完整域名精确匹配）
+ *          与 DOMAIN-SUFFIX（域名后缀匹配，含子域名）两种类型。
  *
  * v1.1.0 变更：
  *  新增  — 内容脚本集成：处理来自 content.js 的 WINDOW_MOVED 消息，
@@ -99,59 +100,72 @@ function getDesiredZoom(display, s) {
   return s.laptopZoom;
 }
 
-// ─── 网站范围（白名单）逻辑 ────────────────────────────────────────────────────
+// ─── 网站范围（规则白名单）逻辑 ──────────────────────────────────────────────
 
 /**
- * 判断某个 URL 是否命中网站白名单。
- * 支持：完整域名 example.com、子域名 *.example.com、任意前缀 *foo.com、
- * 以及带路径的完整 URL（仅取 hostname）。www. 前缀会被忽略。
+ * 规则条目：{ type, value }
+ *   type: 'DOMAIN'        —— 完整域名：精确匹配该 hostname（不匹配子域名）。
+ *         'DOMAIN-SUFFIX' —— 域名后缀：匹配该域名及其所有子域名。
+ * 同时兼容旧版纯字符串：'*.x' / '*x' → DOMAIN-SUFFIX；其余 → DOMAIN。
  */
-function matchesSiteList(url, list) {
-  if (!url || !Array.isArray(list) || !list.length) return false;
+function normalizeRule(item) {
+  if (!item) return null;
 
-  let host = '';
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch (_) {
-    host = String(url).split('/')[0].toLowerCase();
+  let type, value;
+  if (typeof item === 'object') {
+    type  = item.type === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
+    value = String(item.value ?? '').trim().toLowerCase();
+  } else {
+    const raw = String(item).trim().toLowerCase();
+    let host = '';
+    try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname.toLowerCase(); }
+    catch (_) { host = raw.split('/')[0].toLowerCase(); }
+    if (!host) return null;
+    if (host.startsWith('*.')) { type = 'DOMAIN-SUFFIX'; value = host.slice(2); }
+    else if (host.startsWith('*')) { type = 'DOMAIN-SUFFIX'; value = host.slice(1); }
+    else { type = 'DOMAIN'; value = host; }
   }
-  host = host.replace(/^www\./, '');
 
-  for (const raw of list) {
-    const entry = String(raw ?? '').trim().toLowerCase();
-    if (!entry) continue;
+  if (!value) return null;
+  return { type, value };
+}
 
-    let patternHost = '';
-    try {
-      const u = new URL(entry.includes('://') ? entry : 'http://' + entry);
-      patternHost = u.hostname.toLowerCase().replace(/^www\./, '');
-    } catch (_) {
-      patternHost = entry.split('/')[0].replace(/^www\./, '');
-    }
-    if (!patternHost) continue;
+/** 从 URL 提取 hostname（小写）。 */
+function hostOf(url) {
+  if (!url) return '';
+  try { return new URL(url).hostname.toLowerCase(); }
+  catch (_) { return String(url).split('/')[0].toLowerCase(); }
+}
 
-    if (patternHost.startsWith('*.')) {
-      const base = patternHost.slice(2);
-      if (host === base || host.endsWith('.' + base)) return true;
-    } else if (patternHost.startsWith('*')) {
-      if (host.endsWith(patternHost.slice(1))) return true;
-    } else if (host === patternHost) {
-      return true;
-    }
-  }
+/** 判断单个规则是否命中 host。 */
+function ruleMatches(rule, host) {
+  if (!rule || !host) return false;
+  if (rule.type === 'DOMAIN')        return host === rule.value;
+  if (rule.type === 'DOMAIN-SUFFIX') return host === rule.value || host.endsWith('.' + rule.value);
   return false;
+}
+
+/** 判断 URL 是否命中规则列表。 */
+function matchesSiteRules(url, list) {
+  if (!url || !Array.isArray(list) || !list.length) return false;
+  const host = hostOf(url);
+  if (!host) return false;
+  return list.some((item) => ruleMatches(normalizeRule(item), host));
 }
 
 function shouldZoomUrl(url, s) {
   if (!s.siteListMode || s.siteListMode === 'all') return true; // 默认缩放所有
-  return matchesSiteList(url, s.siteList);
+  return matchesSiteRules(url, s.siteList);
 }
 
-/**
- * 网站列表签名，用于缓存变更检测 —— 列表或模式变化时强制重新应用。
- */
+/** 规则列表签名，用于缓存变更检测 —— 列表或模式变化时强制重新应用。 */
 function siteListSignature(s) {
-  return (s.siteListMode || 'all') + '::' + ((s.siteList || []).slice().sort().join('\u0001'));
+  const listSig = (s.siteList || [])
+    .map((it) => { const r = normalizeRule(it); return r ? r.type + '=' + r.value : ''; })
+    .filter(Boolean)
+    .sort()
+    .join('\u0001');
+  return (s.siteListMode || 'all') + '::' + listSig;
 }
 
 /**
@@ -480,6 +494,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           displayName: display?.name ?? null,
           desiredZoom, actualZoom,
           activeTabUrl: active?.url ?? null,
+          siteMatches:  settings.siteListMode === 'whitelist' ? (active ? shouldZoomUrl(active.url, settings) : null) : null,
           isFocused:    win.focused,
         });
       }

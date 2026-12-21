@@ -132,9 +132,13 @@
       </div>
 
       <div id="siteListWrap" class="site-list-wrap" hidden>
-        <p class="site-hint">仅在上方选择「仅指定网站」时生效。输入域名或 URL，每行一个；支持通配符，如 <code>*.example.com</code>。未列出的网站保持 100% 缩放。</p>
+        <p class="site-hint">仅在上方选择「仅指定网站」时生效。选择规则类型后输入域名：<code>DOMAIN</code> 精确匹配完整域名（不含子域名）；<code>DOMAIN-SUFFIX</code> 按域名后缀匹配（含所有子域名）。未列出的网站保持 100% 缩放。</p>
         <div class="site-input-row">
-          <input type="text" id="siteInput" class="clay-input" placeholder="例如 example.com 或 *.example.com" autocomplete="off">
+          <select id="siteType" class="clay-select">
+            <option value="DOMAIN">DOMAIN · 完整域名</option>
+            <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX · 域名后缀</option>
+          </select>
+          <input type="text" id="siteInput" class="clay-input" placeholder="例如 example.com" autocomplete="off">
           <button class="ghost-btn" id="siteAddBtn">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>

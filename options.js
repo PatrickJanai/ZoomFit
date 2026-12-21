@@ -29,6 +29,7 @@ const refreshDiagBtn = $('refreshDiag');
 const siteModeInputs = document.querySelectorAll('input[name="siteMode"]');
 const siteListWrap   = $('siteListWrap');
 const siteInput      = $('siteInput');
+const siteType       = $('siteType');
 const siteAddBtn     = $('siteAddBtn');
 const siteListEl     = $('siteList');
 
@@ -189,6 +190,24 @@ function renderDisplayList() {
 
 // ── Zoom scope (site whitelist) ──────────────────────────────────────────────
 
+function parseRule(entry) {
+  if (!entry) return null;
+  if (typeof entry === 'object') {
+    const type  = entry.type === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
+    const value = String(entry.value ?? '').trim();
+    if (!value) return null;
+    return { type, value };
+  }
+  let raw = String(entry).trim().toLowerCase();
+  let host = '';
+  try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname; }
+  catch (_) { host = raw.split('/')[0]; }
+  host = host.toLowerCase();
+  if (host.startsWith('*.')) return { type: 'DOMAIN-SUFFIX', value: host.slice(2) };
+  if (host.startsWith('*'))   return { type: 'DOMAIN-SUFFIX', value: host.slice(1) };
+  return { type: 'DOMAIN', value: host };
+}
+
 function renderSiteList() {
   siteModeInputs.forEach((r) => { r.checked = (r.value === cfg.siteListMode); });
   siteListWrap.hidden = cfg.siteListMode !== 'whitelist';
@@ -196,14 +215,17 @@ function renderSiteList() {
   const list = cfg.siteList || [];
   siteListEl.innerHTML = '';
   if (!list.length) {
-    siteListEl.innerHTML = '<span class="site-empty">尚未添加任何网站 — 此模式下不会对任何网页应用缩放</span>';
+    siteListEl.innerHTML = '<span class="site-empty">尚未添加任何规则 — 此模式下不会对任何网页应用缩放</span>';
     return;
   }
   list.forEach((entry, i) => {
+    const rule = parseRule(entry);
+    if (!rule) return;
     const chip = document.createElement('span');
     chip.className = 'site-chip';
     chip.innerHTML = `
-      <span class="site-chip-code">${esc(entry)}</span>
+      <span class="site-chip-type">${rule.type === 'DOMAIN-SUFFIX' ? 'SUFFIX' : 'DOMAIN'}</span>
+      <span class="site-chip-code">${esc(rule.value)}</span>
       <button class="site-chip-remove" data-idx="${i}" title="移除">×</button>`;
     siteListEl.appendChild(chip);
   });
@@ -218,8 +240,13 @@ function renderSiteList() {
 function addSite() {
   const v = siteInput.value.trim();
   if (!v) return;
+  const type = siteType.value === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
   if (!cfg.siteList) cfg.siteList = [];
-  if (!cfg.siteList.includes(v)) cfg.siteList.push(v);
+  const exists = cfg.siteList.some((entry) => {
+    const r = parseRule(entry);
+    return r && r.type === type && r.value.toLowerCase() === v.toLowerCase();
+  });
+  if (!exists) cfg.siteList.push({ type, value: v });
   siteInput.value = '';
   renderSiteList();
 }
@@ -271,7 +298,10 @@ async function runDiag() {
   h += row('笔记本缩放', fmt(sw.laptopZoom));
   h += row('外接缩放', fmt(sw.externalZoom));
   const modeTxt = sw.siteListMode === 'whitelist' ? '仅指定网站' : '所有网站';
-  const sites   = (sw.siteList || []).map(esc).join('、');
+  const sites   = (sw.siteList || []).map((it) => {
+    const r = parseRule(it);
+    return r ? `${r.type}:${r.value}` : '';
+  }).filter(Boolean).join('、');
   h += row('缩放范围', modeTxt, sw.siteListMode === 'whitelist' ? 'ok' : '');
   h += row('网站列表', sites || '（空）', sw.siteListMode === 'whitelist' && !sites ? 'warn' : '');
 
@@ -307,6 +337,7 @@ async function runDiag() {
       ${row('边界', `<span class="mono">${w.bounds.left},${w.bounds.top} — ${w.bounds.width}×${w.bounds.height}</span>`)}
       ${row('显示器', w.displayId ? `<span class="mono">${esc(w.displayId)}</span> ${esc(w.displayName||'')}` : '<span class="dv warn">未检测到</span>')}
       ${row('标签页 URL', `<span class="mono" style="font-size:10px">${esc((w.activeTabUrl||'').slice(0,72))}</span>`)}
+      ${w.siteMatches !== null ? row('命中规则', w.siteMatches ? '是 — 应用显示器缩放' : '否 — 恢复 100%', w.siteMatches ? 'ok' : 'err') : ''}
       ${row('缩放', zstat)}
     </div>`;
   });
