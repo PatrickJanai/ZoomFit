@@ -104,22 +104,36 @@ function getDesiredZoom(display, s) {
 
 /**
  * 规则条目：{ type, value }
- *   type: 'DOMAIN'        —— 完整域名：精确匹配该 hostname（不匹配子域名）。
+ *   type: 'DOMAIN'        —— 完整域名：精确匹配该 hostname（忽略 www 前缀，不匹配其他子域名）。
  *         'DOMAIN-SUFFIX' —— 域名后缀：匹配该域名及其所有子域名。
  * 同时兼容旧版纯字符串：'*.x' / '*x' → DOMAIN-SUFFIX；其余 → DOMAIN。
  */
+
+/** 把规则值规范化为纯主机名：小写、去协议/路径、去尾点（不处理 www）。 */
+function hostnameOf(input) {
+  if (!input) return '';
+  const raw = String(input).trim().toLowerCase();
+  let host = '';
+  try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname.toLowerCase(); }
+  catch (_) { host = raw.split('/')[0].toLowerCase(); }
+  return host.replace(/\.+$/, '');
+}
+
+/** 去掉 www. 前缀。 */
+function stripWww(host) {
+  return host.startsWith('www.') ? host.slice(4) : host;
+}
+
 function normalizeRule(item) {
   if (!item) return null;
 
   let type, value;
   if (typeof item === 'object') {
     type  = item.type === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
-    value = String(item.value ?? '').trim().toLowerCase();
+    value = hostnameOf(item.value);
   } else {
     const raw = String(item).trim().toLowerCase();
-    let host = '';
-    try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname.toLowerCase(); }
-    catch (_) { host = raw.split('/')[0].toLowerCase(); }
+    const host = hostnameOf(raw);
     if (!host) return null;
     if (host.startsWith('*.')) { type = 'DOMAIN-SUFFIX'; value = host.slice(2); }
     else if (host.startsWith('*')) { type = 'DOMAIN-SUFFIX'; value = host.slice(1); }
@@ -140,7 +154,7 @@ function hostOf(url) {
 /** 判断单个规则是否命中 host。 */
 function ruleMatches(rule, host) {
   if (!rule || !host) return false;
-  if (rule.type === 'DOMAIN')        return host === rule.value;
+  if (rule.type === 'DOMAIN')        return stripWww(host) === stripWww(rule.value);
   if (rule.type === 'DOMAIN-SUFFIX') return host === rule.value || host.endsWith('.' + rule.value);
   return false;
 }

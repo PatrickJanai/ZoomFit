@@ -202,18 +202,25 @@ function parseRule(entry) {
   if (!entry) return null;
   if (typeof entry === 'object') {
     const type  = entry.type === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
-    const value = String(entry.value ?? '').trim();
+    const value = hostnameOf(entry.value);
     if (!value) return null;
     return { type, value };
   }
-  let raw = String(entry).trim().toLowerCase();
-  let host = '';
-  try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname; }
-  catch (_) { host = raw.split('/')[0]; }
-  host = host.toLowerCase();
+  const raw = String(entry).trim().toLowerCase();
+  const host = hostnameOf(raw);
   if (host.startsWith('*.')) return { type: 'DOMAIN-SUFFIX', value: host.slice(2) };
   if (host.startsWith('*'))   return { type: 'DOMAIN-SUFFIX', value: host.slice(1) };
   return { type: 'DOMAIN', value: host };
+}
+
+/** 把输入规范化为纯主机名：小写、去协议/路径、去尾点（不处理 www）。 */
+function hostnameOf(input) {
+  if (!input) return '';
+  const raw = String(input).trim().toLowerCase();
+  let host = '';
+  try { host = new URL(raw.includes('://') ? raw : 'http://' + raw).hostname.toLowerCase(); }
+  catch (_) { host = raw.split('/')[0].toLowerCase(); }
+  return host.replace(/\.+$/, '');
 }
 
 function renderSiteList() {
@@ -247,7 +254,7 @@ function renderSiteList() {
 }
 
 function addSite() {
-  const v = siteInput.value.trim();
+  const v = hostnameOf(siteInput.value);
   if (!v) return;
   const type = siteType.value === 'DOMAIN-SUFFIX' ? 'DOMAIN-SUFFIX' : 'DOMAIN';
   if (!cfg.siteList) cfg.siteList = [];
