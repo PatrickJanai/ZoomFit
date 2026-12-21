@@ -5,14 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ZoomFit</title>
   <link rel="stylesheet" href="popup.css">
-  <script>
-    // 尽早应用已保存的主题，避免打开弹窗时闪烁
-    try {
-      chrome.storage.local.get({ theme: 'light' }, (s) => {
-        document.documentElement.dataset.theme = s.theme === 'dark' ? 'dark' : 'light';
-      });
-    } catch (_) {}
-  </script>
+  <script src="theme.js"></script>
 </head>
 <body>
 

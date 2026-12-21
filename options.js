@@ -50,6 +50,7 @@ function applyTheme(theme) {
   themeIcon.src = t === 'dark' ? 'icons/moon.png' : 'icons/light.png';
   themeIcon.alt = t === 'dark' ? '深色模式' : '浅色模式';
   themeBtn.title = t === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+  try { localStorage.setItem('theme', t); } catch (_) {}
 }
 
 function normalizePresets(arr) {
