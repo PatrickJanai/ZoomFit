@@ -44,15 +44,15 @@ function sendMsg(type) {
 function updateStatus() {
   if (!cfg.enabled) {
     statusBar.className = 'status-bar s-disabled';
-    statusText.textContent = 'Extension disabled — no zoom changes will be made';
+    statusText.textContent = '扩展已禁用 — 不会进行任何缩放更改';
   } else if (!cfg.externalDisplayId) {
     statusBar.className = 'status-bar s-warn';
-    statusText.textContent = 'Active — select an external monitor below';
+    statusText.textContent = '已启用 — 请在下方选择外接显示器';
   } else {
     const d = displays.find((x) => x.id === cfg.externalDisplayId);
     const name = d ? (d.name || cfg.externalDisplayId) : cfg.externalDisplayId;
     statusBar.className = 'status-bar s-ext';
-    statusText.textContent = `Active — "${esc(name)}" is external (${fmt(cfg.externalZoom)})`;
+    statusText.textContent = `已启用 — "${esc(name)}" 为外接显示器 (${fmt(cfg.externalZoom)})`;
   }
 }
 
@@ -126,7 +126,7 @@ document.querySelectorAll('.zpbtn').forEach((b) => {
 
 function renderDisplayList() {
   if (!displays.length) {
-    displayList.innerHTML = '<p class="diag-idle">No displays detected. Click Refresh.</p>';
+    displayList.innerHTML = '<p class="diag-idle">未检测到显示器。请点击刷新。</p>';
     return;
   }
   displayList.innerHTML = '';
@@ -154,19 +154,19 @@ function renderDisplayList() {
       </div>
       <div>
         <div class="disp-name-row">
-          <span class="disp-name">${esc(d.name || 'Display')}</span>
-          ${d.isPrimary ? '<span class="badge badge-primary">Primary</span>' : ''}
-          ${isSel       ? '<span class="badge badge-external">External</span>' : ''}
+          <span class="disp-name">${esc(d.name || '显示器')}</span>
+          ${d.isPrimary ? '<span class="badge badge-primary">主屏</span>' : ''}
+          ${isSel       ? '<span class="badge badge-external">外接</span>' : ''}
         </div>
         <div class="disp-meta">
           <span>${b.width} × ${b.height}</span>
           <span>(${b.left}, ${b.top})</span>
-          <span>Scale ${d.deviceScaleFactor || 1}×</span>
+          <span>缩放 ${d.deviceScaleFactor || 1}×</span>
           <span class="mono">${esc(d.id)}</span>
         </div>
       </div>
       <button class="btn-ext${isSel?' sel':''}" data-id="${esc(d.id)}">
-        ${isSel ? '✓ External' : 'Set External'}
+        ${isSel ? '✓ 外接' : '设为外接'}
       </button>`;
 
     displayList.appendChild(card);
@@ -196,7 +196,7 @@ async function handleSave() {
   saveBtn.disabled = true;
   await saveCfg(cfg);
   renderDisplayList();
-  showSaveMsg('✓ Saved');
+  showSaveMsg('✓ 已保存');
   setTimeout(() => saveBtn.disabled = false, 2500);
 }
 
@@ -204,7 +204,7 @@ async function handleForceApply() {
   forceApplyBtn.disabled = true;
   await saveCfg(cfg);
   await sendMsg('FORCE_CHECK');
-  showSaveMsg('✓ Applied to all windows');
+  showSaveMsg('✓ 已应用到所有窗口');
   setTimeout(() => forceApplyBtn.disabled = false, 2500);
   await runDiag();
 }
@@ -212,56 +212,56 @@ async function handleForceApply() {
 // ── Diagnostics ───────────────────────────────────────────────────────────────
 
 async function runDiag() {
-  diagOutput.innerHTML = `<div class="disp-loading"><div class="spin"></div>Querying…</div>`;
+  diagOutput.innerHTML = `<div class="disp-loading"><div class="spin"></div>查询中…</div>`;
   const data = await sendMsg('GET_DIAGNOSTICS');
 
   if (!data) {
-    diagOutput.innerHTML = `<div class="diag-err">⚠ Could not reach service worker. Reload the extension at chrome://extensions then reopen this page.</div>`;
+    diagOutput.innerHTML = `<div class="diag-err">⚠ 无法连接到 Service Worker。请在 chrome://extensions 重新加载扩展，然后重新打开此页面。</div>`;
     return;
   }
 
   const { settings: sw, displays: dps, windows: wins } = data;
   let h = '';
 
-  h += `<div class="diag-sl">Settings in service worker</div>`;
-  h += row('Enabled', sw.enabled ? 'Yes' : 'No (zoom suspended)', sw.enabled ? 'ok' : 'warn');
-  h += row('External Display ID', sw.externalDisplayId || 'None', sw.externalDisplayId ? '' : 'warn');
-  h += row('Laptop Zoom', fmt(sw.laptopZoom));
-  h += row('External Zoom', fmt(sw.externalZoom));
+  h += `<div class="diag-sl">Service Worker 中的设置</div>`;
+  h += row('已启用', sw.enabled ? '是' : '否（缩放已暂停）', sw.enabled ? 'ok' : 'warn');
+  h += row('外接显示器 ID', sw.externalDisplayId || '无', sw.externalDisplayId ? '' : 'warn');
+  h += row('笔记本缩放', fmt(sw.laptopZoom));
+  h += row('外接缩放', fmt(sw.externalZoom));
 
-  h += `<div class="diag-sl">Connected Displays (${dps.length})</div>`;
+  h += `<div class="diag-sl">已连接的显示器 (${dps.length})</div>`;
   dps.forEach((d) => {
     const isExt = d.id === sw.externalDisplayId;
     h += row(
       `<span class="mono">${esc(d.id)}</span>`,
       `${esc(d.name||'?')} — ${d.bounds.width}×${d.bounds.height} @ (${d.bounds.left},${d.bounds.top}) ×${d.deviceScaleFactor||1}`
-      + (isExt ? ' <span class="tag tag-ext">EXTERNAL</span>' : '')
-      + (d.isPrimary ? ' <span class="tag" style="background:rgba(255,255,255,0.4);color:var(--txt-3)">PRIMARY</span>' : '')
+      + (isExt ? ' <span class="tag tag-ext">外接</span>' : '')
+      + (d.isPrimary ? ' <span class="tag" style="background:rgba(255,255,255,0.4);color:var(--txt-3)">主屏</span>' : '')
     );
   });
 
-  h += `<div class="diag-sl">Chrome Windows (${wins.length})</div>`;
-  if (!wins.length) h += `<p class="diag-idle">No normal Chrome windows found.</p>`;
+  h += `<div class="diag-sl">Chrome 窗口 (${wins.length})</div>`;
+  if (!wins.length) h += `<p class="diag-idle">未找到正常的 Chrome 窗口。</p>`;
 
   wins.forEach((w) => {
     const zok = w.desiredZoom !== null && w.actualZoom !== null
       ? Math.abs(w.actualZoom - w.desiredZoom) < 0.001 : null;
     const zstat = w.desiredZoom === null
-      ? `<span class="dv warn">N/A</span>`
-      : zok === null ? `<span class="dv warn">Could not read</span>`
-      : zok ? `<span class="dv ok">✓ ${fmt(w.actualZoom)} correct</span>`
-      : `<span class="dv err">✗ Mismatch — desired ${fmt(w.desiredZoom)}, actual ${fmt(w.actualZoom)}</span>`;
+      ? `<span class="dv warn">不适用</span>`
+      : zok === null ? `<span class="dv warn">无法读取</span>`
+      : zok ? `<span class="dv ok">✓ ${fmt(w.actualZoom)} 正确</span>`
+      : `<span class="dv err">✗ 不匹配 — 期望 ${fmt(w.desiredZoom)}，实际 ${fmt(w.actualZoom)}</span>`;
 
     h += `<div class="diag-win${w.isFocused?' focused':''}">
       <div class="diag-win-title">
-        Window ${w.windowId}
-        ${w.isFocused ? '<span class="tag tag-foc">FOCUSED</span>' : ''}
+        窗口 ${w.windowId}
+        ${w.isFocused ? '<span class="tag tag-foc">聚焦</span>' : ''}
         <span style="font-size:10px;color:var(--txt-3);font-weight:600">${w.state}</span>
       </div>
-      ${row('Bounds', `<span class="mono">${w.bounds.left},${w.bounds.top} — ${w.bounds.width}×${w.bounds.height}</span>`)}
-      ${row('Display', w.displayId ? `<span class="mono">${esc(w.displayId)}</span> ${esc(w.displayName||'')}` : '<span class="dv warn">Not detected</span>')}
-      ${row('Tab URL', `<span class="mono" style="font-size:10px">${esc((w.activeTabUrl||'').slice(0,72))}</span>`)}
-      ${row('Zoom', zstat)}
+      ${row('边界', `<span class="mono">${w.bounds.left},${w.bounds.top} — ${w.bounds.width}×${w.bounds.height}</span>`)}
+      ${row('显示器', w.displayId ? `<span class="mono">${esc(w.displayId)}</span> ${esc(w.displayName||'')}` : '<span class="dv warn">未检测到</span>')}
+      ${row('标签页 URL', `<span class="mono" style="font-size:10px">${esc((w.activeTabUrl||'').slice(0,72))}</span>`)}
+      ${row('缩放', zstat)}
     </div>`;
   });
 

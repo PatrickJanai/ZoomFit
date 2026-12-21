@@ -1,135 +1,123 @@
-# ZoomSense — Chrome Web Store Privacy Practices
-# Copy-paste these into the Privacy practices tab when publishing.
-# Each section maps to a required field in the Developer Dashboard.
+# ZoomSense — Chrome 网上应用店隐私实践
+# 发布时将这些内容复制粘贴到「隐私实践」标签页。
+# 每个部分对应开发者后台中的一个必填字段。
 
 ================================================================================
-SINGLE PURPOSE DESCRIPTION  (required — shown publicly on the store listing)
+单一用途说明  （必填 — 在商店列表中公开显示）
 ================================================================================
 
-ZoomSense automatically adjusts browser tab zoom levels based on which monitor
-the Chrome window is currently displayed on, allowing different zoom levels for
-a laptop screen and an external monitor without any manual adjustment.
-
-
-================================================================================
-PERMISSION JUSTIFICATION: alarms
-================================================================================
-
-The alarms permission is used to create a repeating background poll (once per
-minute) as a fallback mechanism to detect when a Chrome window has been moved
-between monitors. Chrome does not provide a native event for window movement,
-so this alarm triggers a re-check of all window positions. In v1.1.0 this
-fallback is supplemented by a content script that detects position changes
-within 500ms, making the alarm a last-resort safety net only.
+ZoomSense 根据 Chrome 窗口当前所在的显示器自动调整浏览器标签页的缩放级别，
+从而让笔记本屏幕和外接显示器可以有不同的缩放级别，无需任何手动调整。
 
 
 ================================================================================
-PERMISSION JUSTIFICATION: storage
+权限说明：alarms
 ================================================================================
 
-The storage permission is used exclusively to persist the user's zoom
-preferences on their local device. Specifically, it stores:
-  • Whether the extension is enabled or disabled
-  • The ID of the display the user has designated as their external monitor
-  • The desired zoom level for the laptop display (default: 1.0×)
-  • The desired zoom level for the external monitor (default: 1.5×)
-
-No data is ever transmitted off the device. All storage uses
-chrome.storage.local — not sync storage — so data never leaves the machine.
+alarms 权限用于创建重复的后台轮询（每分钟一次），作为检测 Chrome 窗口是否
+在显示器之间移动的兜底机制。Chrome 不提供窗口移动的原生事件，因此该定时器
+会触发对所有窗口位置的重新检查。在 v1.1.0 中，此兜底由内容脚本补充，后者能
+在 500ms 内检测到位置变化，使定时器仅作为最后的安全网。
 
 
 ================================================================================
-PERMISSION JUSTIFICATION: system.display
+权限说明：storage
 ================================================================================
 
-The system.display permission is required to enumerate all connected monitors,
-read their screen coordinates and dimensions, and determine which physical
-display each Chrome window is currently positioned on. This is the core
-mechanism of the extension: without it, ZoomSense cannot distinguish between
-the laptop screen and an external monitor, and cannot apply the correct zoom
-level to each window.
+storage 权限仅用于在用户本地设备上持久化保存其缩放偏好。具体存储内容包括：
+  • 扩展是启用还是禁用
+  • 用户指定为外接显示器的显示器 ID
+  • 笔记本显示器所需的缩放级别（默认：1.0×）
+  • 外接显示器所需的缩放级别（默认：1.5×）
 
-
-================================================================================
-PERMISSION JUSTIFICATION: tabs
-================================================================================
-
-The tabs permission is required to:
-  1. Read and write the zoom level of individual browser tabs via
-     chrome.tabs.getZoom() and chrome.tabs.setZoom().
-  2. Set the zoom scope to per-tab (via chrome.tabs.setZoomSettings) so that
-     zoom changes applied by ZoomSense do not affect other tabs open on the
-     same website — preserving any zoom preferences the user has set manually.
-  3. Listen to tab creation and navigation events (tabs.onCreated,
-     tabs.onUpdated, tabs.onActivated) to apply the correct zoom immediately
-     when a new tab opens or a page navigates.
-
-Tab URL data is only used transiently to skip non-zoomable tabs (e.g.
-chrome:// pages). It is never stored or transmitted.
+任何数据都不会传输到设备之外。所有存储都使用 chrome.storage.local —— 而非
+sync 存储 —— 因此数据永远不会离开本机。
 
 
 ================================================================================
-PERMISSION JUSTIFICATION: remote code execution
-(note: ZoomSense does NOT execute remote code — use this to state that clearly)
+权限说明：system.display
 ================================================================================
 
-ZoomSense does not execute any remote code. All JavaScript is bundled entirely
-within the extension package and loaded from the extension's own origin. The
-extension does not use eval(), new Function() with dynamic strings, or load
-scripts from any external URL. No CDNs, external APIs, or third-party services
-are contacted at any point.
+需要 system.display 权限来枚举所有已连接的显示器、读取其屏幕坐标和尺寸，并
+确定每个 Chrome 窗口当前位于哪块物理显示器上。这是本扩展的核心机制：没有它，
+ZoomSense 就无法区分笔记本屏幕和外接显示器，也无法对每个窗口应用正确的缩放
+级别。
 
 
 ================================================================================
-DATA USAGE CERTIFICATION  (required checkbox + explanation)
+权限说明：tabs
 ================================================================================
 
-ZoomSense does not collect, transmit, sell, or share any user data.
+需要 tabs 权限来：
+  1. 通过 chrome.tabs.getZoom() 和 chrome.tabs.setZoom() 读写各个浏览器标签页
+     的缩放级别。
+  2. 将缩放作用域设置为按标签页（通过 chrome.tabs.setZoomSettings），使
+     ZoomSense 应用的缩放更改不会影响同一网站上打开的其他标签页 —— 保留用户
+     手动设置的任何缩放偏好。
+  3. 监听标签页创建和导航事件（tabs.onCreated、tabs.onUpdated、
+     tabs.onActivated），在新标签页打开或页面导航时立即应用正确的缩放。
 
-  • No browsing history is recorded or stored.
-  • No personal information is collected.
-  • No data is sent to any server, analytics service, or third party.
-  • The only data stored is the user's zoom preferences, saved locally on
-    their device via chrome.storage.local and never leaving the device.
-
-This extension complies with the Chrome Web Store Developer Program Policies.
-The developer certifies that data usage is limited to the single stated purpose
-of adjusting zoom levels based on monitor placement.
+标签页 URL 数据仅临时用于跳过无法缩放的标签页（例如 chrome:// 页面）。它绝不
+会被存储或传输。
 
 
 ================================================================================
-PRIVACY POLICY URL  (required — host this publicly, e.g. GitHub Pages)
+权限说明：远程代码执行
+（注意：ZoomSense 不执行远程代码 —— 用此内容明确说明这一点）
 ================================================================================
 
-Suggested privacy policy text to host at a public URL
-(e.g. https://yourusername.github.io/zoomsense/privacy):
+ZoomSense 不执行任何远程代码。所有 JavaScript 都完整打包在扩展包内，并从扩展
+自身的源加载。本扩展不使用 eval()、带动态字符串的 new Function()，也不从任何
+外部 URL 加载脚本。任何时刻都不会连接 CDN、外部 API 或第三方服务。
+
+
+================================================================================
+数据使用认证  （必填复选框 + 说明）
+================================================================================
+
+ZoomSense 不收集、不传输、不出售、不共享任何用户数据。
+
+  • 不记录或存储任何浏览历史。
+  • 不收集任何个人信息。
+  • 不向任何服务器、分析服务或第三方发送任何数据。
+  • 唯一存储的数据是用户的缩放偏好，通过 chrome.storage.local 保存在其设备本
+    地，绝不会离开设备。
+
+本扩展遵守 Chrome 网上应用店开发者计划政策。开发者保证数据使用仅限于根据显示
+器位置调整缩放级别这一单一用途。
+
+
+================================================================================
+隐私政策 URL  （必填 — 将其公开托管，例如 GitHub Pages）
+================================================================================
+
+建议托管在公开 URL 的隐私政策文本
+（例如 https://yourusername.github.io/zoomsense/privacy）：
 
 ---
 
-ZoomSense Privacy Policy
-Last updated: [DATE]
+ZoomSense 隐私政策
+最后更新日期：[日期]
 
-ZoomSense is a Chrome browser extension that adjusts tab zoom levels based on
-which monitor a Chrome window is displayed on.
+ZoomSense 是一款 Chrome 浏览器扩展，可根据 Chrome 窗口所在的显示器调整标签页
+缩放级别。
 
-DATA COLLECTION
-ZoomSense does not collect any personal data. It does not track browsing
-history, URLs visited, or any information about the user.
+数据收集
+ZoomSense 不收集任何个人数据。它不跟踪浏览历史、访问过的 URL，或任何有关用户
+的信息。
 
-LOCAL STORAGE
-ZoomSense stores the following data locally on your device only:
-- Your chosen zoom levels for laptop and external displays
-- The ID of your selected external display
-- Whether the extension is enabled or disabled
+本地存储
+ZoomSense 仅在您的设备本地存储以下数据：
+- 您为笔记本和外接显示器选择的缩放级别
+- 您所选外接显示器的 ID
+- 扩展是启用还是禁用
 
-This data is stored using Chrome's local storage API and never leaves your
-device.
+这些数据使用 Chrome 的本地存储 API 保存，绝不会离开您的设备。
 
-THIRD PARTIES
-ZoomSense does not share any data with third parties. It makes no network
-requests to any external server.
+第三方
+ZoomSense 不与任何第三方共享数据。它不会向任何外部服务器发起网络请求。
 
-CONTACT
-For questions, open an issue at [your GitHub repo URL].
+联系方式
+如有疑问，请在 [你的 GitHub 仓库 URL] 提交 issue。
 
 ---

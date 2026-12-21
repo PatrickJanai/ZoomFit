@@ -58,7 +58,7 @@ function render() {
   laptopVal.textContent        = fmt(cfg.laptopZoom);
   externalVal.textContent      = fmt(cfg.externalZoom);
   laptopCardZoom.textContent   = fmt(cfg.laptopZoom);
-  externalCardZoom.textContent = cfg.externalDisplayId ? fmt(cfg.externalZoom) : 'Not set';
+  externalCardZoom.textContent = cfg.externalDisplayId ? fmt(cfg.externalZoom) : '未设置';
 
   laptopMinus.disabled   = cfg.laptopZoom   <= MIN;
   laptopPlus.disabled    = cfg.laptopZoom   >= MAX;
@@ -68,11 +68,11 @@ function render() {
   if (diag && cfg.externalDisplayId) {
     const d = diag.displays.find((x) => x.id === cfg.externalDisplayId);
     if (d) {
-      const n = (d.name || 'External').replace(/\(.*?\)/g, '').trim();
+      const n = (d.name || '外接显示器').replace(/\(.*?\)/g, '').trim();
       externalCardName.textContent = n.length > 11 ? n.slice(0, 10) + '…' : n;
     }
   } else {
-    externalCardName.textContent = 'External';
+    externalCardName.textContent = '外接显示器';
   }
 
   let activeDisplayId = null;
@@ -90,22 +90,22 @@ function render() {
 
   if (!cfg.enabled) {
     statusBar.className = 'status-bar s-disabled';
-    statusText.textContent = 'Extension disabled';
+    statusText.textContent = '扩展已禁用';
   } else if (!diag) {
     statusBar.className = 'status-bar s-loading';
-    statusText.textContent = 'Detecting…';
+    statusText.textContent = '检测中…';
   } else if (!cfg.externalDisplayId) {
     statusBar.className = 'status-bar s-warn';
-    statusText.textContent = 'No external display set — open Full Settings';
+    statusText.textContent = '未设置外接显示器 — 请打开完整设置';
   } else if (onExt) {
     statusBar.className = 'status-bar s-ext';
-    statusText.textContent = `External monitor → ${fmt(cfg.externalZoom)} zoom active`;
+    statusText.textContent = `外接显示器 → ${fmt(cfg.externalZoom)} 缩放生效中`;
   } else if (onLaptop) {
     statusBar.className = 'status-bar s-laptop';
-    statusText.textContent = `Laptop display → ${fmt(cfg.laptopZoom)} zoom active`;
+    statusText.textContent = `笔记本显示器 → ${fmt(cfg.laptopZoom)} 缩放生效中`;
   } else {
     statusBar.className = 'status-bar';
-    statusText.textContent = 'Window not detected';
+    statusText.textContent = '未检测到窗口';
   }
 
   presets.querySelectorAll('.pbtn').forEach((b) => {
@@ -118,7 +118,7 @@ async function applyNow() {
   await saveCfg(cfg);
   await sendMsg('FORCE_CHECK');
   setTimeout(() => applyBtn.classList.remove('pressing'), 180);
-  showToast('✓ Zoom applied to all windows');
+  showToast('✓ 缩放已应用到所有窗口');
   diag = await sendMsg('GET_DIAGNOSTICS');
   render();
 }

@@ -12,7 +12,7 @@
       "matches": [ "\u003Call_urls>" ],
       "run_at": "document_start"
    } ],
-   "description": "Automatically sets the right zoom level for each monitor. 100% on your laptop, 150% on your big screen — hands-free.",
+   "description": "自动为每台显示器设置合适的缩放级别。笔记本 100%，大屏 150% —— 全程无需手动操作。",
    "host_permissions": [ "\u003Call_urls>" ],
    "icons": {
       "128": "icons/icon128.png",

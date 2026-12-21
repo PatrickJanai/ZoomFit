@@ -1,22 +1,21 @@
 /**
  * background.js — ZoomSense Service Worker v1.1.0
  *
- * v1.1.0 changes:
- *  NEW  — Content script integration: handles WINDOW_MOVED messages from
- *         content.js which polls screenX/screenY at 500ms intervals. This
- *         replaces the 60-second alarm as the primary display-change detector
- *         for window dragging. The alarm is kept as a final fallback.
+ * v1.1.0 变更：
+ *  新增  — 内容脚本集成：处理来自 content.js 的 WINDOW_MOVED 消息，
+ *          后者以 500ms 间隔轮询 screenX/screenY。这取代了 60 秒定时器，
+ *          成为窗口拖动时的主要显示器变更检测器。定时器作为最后的兜底保留。
  *
- *  NEW  — Faster new-tab zoom: applies zoom at THREE points instead of one:
- *         1. Immediately on tabs.onCreated (attempt with no delay)
- *         2. At tabs.onUpdated status:'loading' (page is initialising)
- *         3. At tabs.onUpdated status:'complete' (guaranteed final apply)
- *         This eliminates the visible jump for most pages. Chrome may silently
- *         fail attempt 1 for very new tabs; attempts 2+3 are the safety net.
+ *  新增  — 更快的新标签页缩放：在三个时机（而非一个）应用缩放：
+ *          1. 在 tabs.onCreated 时立即（无延迟尝试）
+ *          2. 在 tabs.onUpdated status:'loading' 时（页面正在初始化）
+ *          3. 在 tabs.onUpdated status:'complete' 时（保证最终应用）
+ *          这消除了大多数页面可见的缩放跳动。对于非常新的标签页，Chrome 可能会
+ *          静默地使第 1 次尝试失败；第 2、3 次尝试即为安全网。
  *
- *  FIX  — settingsReady gate (v1.0 FIX 1): no zoom until storage loaded.
- *  FIX  — Per-window lock (v1.0 FIX 2): no concurrent processing per window.
- *  FIX  — appliedZoom in cache (v1.0 FIX 3): detects settings-value changes.
+ *  修复  — settingsReady 门控（v1.0 修复 1）：加载存储前不执行缩放。
+ *  修复  — 每窗口锁（v1.0 修复 2）：每个窗口不并发处理。
+ *  修复  — 缓存中的 appliedZoom（v1.0 修复 3）：检测设置值的变化。
  */
 
 'use strict';
@@ -30,22 +29,22 @@ const DEFAULT_SETTINGS = {
   externalZoom:      1.5,
 };
 
-// ─── Settings gate ────────────────────────────────────────────────────────────
-// No zoom function runs until init() calls _settingsReadyResolve().
+// ─── 设置门控 ────────────────────────────────────────────────────────────────
+// 在 init() 调用 _settingsReadyResolve() 之前，不运行任何缩放函数。
 let _settingsReadyResolve;
 const settingsReady = new Promise((r) => { _settingsReadyResolve = r; });
 let settings = { ...DEFAULT_SETTINGS };
 
-// ─── Per-window processing lock ───────────────────────────────────────────────
+// ─── 每窗口处理锁 ─────────────────────────────────────────────────────────────
 const processingWindows = new Set();
 
-// ─── Window state cache: { displayId, appliedZoom } ──────────────────────────
+// ─── 窗口状态缓存：{ displayId, appliedZoom } ────────────────────────────────
 const windowStateCache = new Map();
 
-// ─── Last focused normal window (for popup diagnostics) ───────────────────────
+// ─── 最后聚焦的普通窗口（供弹出页诊断使用）──────────────────────────────────
 let lastFocusedNormalWindowId = null;
 
-// ─── Storage ──────────────────────────────────────────────────────────────────
+// ─── 存储 ─────────────────────────────────────────────────────────────────────
 
 function loadSettings() {
   return new Promise((r) => chrome.storage.local.get(DEFAULT_SETTINGS, r));
@@ -54,7 +53,7 @@ function saveSettings(s) {
   return new Promise((r) => chrome.storage.local.set(s, r));
 }
 
-// ─── Display logic ────────────────────────────────────────────────────────────
+// ─── 显示器逻辑 ───────────────────────────────────────────────────────────────
 
 function getDisplays() {
   return new Promise((r) => chrome.system.display.getInfo({}, r));
@@ -75,7 +74,7 @@ function getDisplayForWindow(win, displays) {
         cy >= b.top  && cy < b.top  + b.height) return d;
   }
 
-  // Fallback: largest overlap
+  // 兜底：重叠面积最大者
   let best = null, max = 0;
   for (const d of displays) {
     const b  = d.bounds;
@@ -93,28 +92,27 @@ function getDesiredZoom(display, s) {
   return s.laptopZoom;
 }
 
-// ─── Zoom application ─────────────────────────────────────────────────────────
+// ─── 缩放应用 ─────────────────────────────────────────────────────────────────
 
 /**
- * Apply zoom to a single tab.
+ * 对单个标签页应用缩放。
  *
- * scope:'per-tab'  — limits this zoom to the tab only, not all tabs on the origin.
- * mode intentionally omitted — defaults to 'automatic' so Chrome renders zoom
- * normally and Ctrl+/- still works. Setting mode:'manual' would silently
- * discard all zoom input until the extension responds to onZoomChange.
+ * scope:'per-tab' — 仅将缩放限制在此标签页，而非该源的所有标签页。
+ * 有意省略 mode —— 默认使用 'automatic'，使 Chrome 正常渲染缩放，且 Ctrl+/- 仍可用。
+ * 若设置 mode:'manual'，会在扩展响应 onZoomChange 之前静默丢弃所有缩放输入。
  */
 async function applyZoomToTab(tabId, desiredZoom) {
-  // Step 1: per-tab scope (non-fatal — some tabs reject this but may accept setZoom)
+  // 步骤 1：按标签页作用域（非致命 — 某些标签页会拒绝，但可能接受 setZoom）
   try {
     await new Promise((r) => {
       chrome.tabs.setZoomSettings(tabId, { scope: 'per-tab' }, () => {
-        chrome.runtime.lastError; // consume
+        chrome.runtime.lastError; // 消费
         r();
       });
     });
   } catch (_) {}
 
-  // Step 2: read + conditionally write
+  // 步骤 2：读取 + 条件写入
   try {
     const cur = await new Promise((resolve, reject) => {
       chrome.tabs.getZoom(tabId, (z) => {
@@ -133,21 +131,21 @@ async function applyZoomToTab(tabId, desiredZoom) {
       console.log(`[ZS] tab ${tabId}: ${cur.toFixed(2)}→${desiredZoom.toFixed(2)}`);
     }
   } catch (err) {
-    // chrome://, devtools://, pdf viewer, etc. — silently skip
-    console.debug(`[ZS] tab ${tabId} skip: ${err.message}`);
+    // chrome://、devtools://、PDF 查看器等 —— 静默跳过
+    console.debug(`[ZS] 标签页 ${tabId} 跳过: ${err.message}`);
   }
 }
 
 /**
- * Apply correct zoom to every tab in a window.
- * Guards: settingsReady + per-window lock.
+ * 对窗口中的每个标签页应用正确的缩放。
+ * 防护：settingsReady + 每窗口锁。
  */
 async function applyZoomForWindow(windowId) {
   await settingsReady;
 
   if (!settings.enabled)                           return;
   if (windowId === chrome.windows.WINDOW_ID_NONE)  return;
-  if (processingWindows.has(windowId))             return; // lock
+  if (processingWindows.has(windowId))             return; // 锁
 
   processingWindows.add(windowId);
   try {
@@ -169,7 +167,7 @@ async function applyZoomForWindow(windowId) {
     await Promise.all((win.tabs || []).map((t) => applyZoomToTab(t.id, desiredZoom)));
 
   } catch (err) {
-    console.debug(`[ZS] window ${windowId}: ${err.message}`);
+    console.debug(`[ZS] 窗口 ${windowId}: ${err.message}`);
     windowStateCache.delete(windowId);
   } finally {
     processingWindows.delete(windowId);
@@ -177,9 +175,9 @@ async function applyZoomForWindow(windowId) {
 }
 
 /**
- * Apply correct zoom to a single tab directly, bypassing the window lock.
- * Used for new-tab fast-path: we know the tab's windowId and just need to
- * set its zoom as quickly as possible without waiting for a full window scan.
+ * 直接对单个标签页应用正确的缩放，绕过窗口锁。
+ * 用于新标签页快速通道：我们已知标签页的 windowId，只需尽可能快地设置其
+ * 缩放，而无需等待完整的窗口扫描。
  */
 async function applyZoomForTab(tabId, windowId) {
   await settingsReady;
@@ -204,13 +202,13 @@ async function applyZoomForTab(tabId, windowId) {
 
     await applyZoomToTab(tabId, desiredZoom);
   } catch (err) {
-    console.debug(`[ZS] fast-tab ${tabId}: ${err.message}`);
+    console.debug(`[ZS] 快速标签页 ${tabId}: ${err.message}`);
   }
 }
 
 /**
- * Check every open window.
- * Only re-applies when display or zoom value changed since last check.
+ * 检查每个打开的窗口。
+ * 仅当自上次检查以来显示器或缩放值发生变化时才重新应用。
  */
 async function checkAllWindows() {
   await settingsReady;
@@ -241,42 +239,42 @@ async function checkAllWindows() {
   }
 }
 
-// ─── Init ─────────────────────────────────────────────────────────────────────
+// ─── 初始化 ───────────────────────────────────────────────────────────────────
 
 async function init() {
   settings = await loadSettings();
-  _settingsReadyResolve(); // open the gate
-  console.log('[ZS] ready. settings:', JSON.stringify(settings));
+  _settingsReadyResolve(); // 打开门控
+  console.log('[ZS] 就绪。设置：', JSON.stringify(settings));
   await checkAllWindows();
-  // Alarm kept as last-resort fallback for edge cases content script can't cover
-  // (e.g. chrome:// tabs, minimised windows, window snap without screenX change)
+  // 定时器作为最后兜底，用于内容脚本无法覆盖的边缘情况
+  // （例如 chrome:// 标签页、最小化的窗口、未改变 screenX 的窗口吸附）
   chrome.alarms.create(POLL_ALARM_NAME, { when: Date.now() + 5000, periodInMinutes: 1 });
 }
 
-// ─── Events ───────────────────────────────────────────────────────────────────
+// ─── 事件 ─────────────────────────────────────────────────────────────────────
 
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === POLL_ALARM_NAME) checkAllWindows();
 });
 
-// NEW TAB — three-attempt fast-path to minimise the visible zoom jump:
-//  Attempt 1: immediately on creation (tab may not be ready yet — that's OK,
-//             applyZoomToTab catches the error silently)
-//  Attempt 2: on status:'loading' — page is initialising, Chrome accepts setZoom
-//  Attempt 3: on status:'complete' — guaranteed final correction
+// 新标签页 —— 三次尝试的快速通道，以最小化可见的缩放跳动：
+//  尝试 1：创建时立即执行（标签页可能尚未就绪 —— 没关系，
+//          applyZoomToTab 会静默捕获错误）
+//  尝试 2：status:'loading' 时 —— 页面正在初始化，Chrome 接受 setZoom
+//  尝试 3：status:'complete' 时 —— 保证最终校正
 chrome.tabs.onCreated.addListener((tab) => {
   if (!tab.windowId) return;
-  // Attempt 1: fire immediately, best case this beats the page render
+  // 尝试 1：立即触发，理想情况下赶在页面渲染之前
   applyZoomForTab(tab.id, tab.windowId);
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (!tab.windowId) return;
-  // Attempt 2: page loading — catches most real navigations before paint
+  // 尝试 2：页面加载中 —— 在绘制前捕获大多数真实导航
   if (changeInfo.status === 'loading') {
     applyZoomForTab(tabId, tab.windowId);
   }
-  // Attempt 3: page complete — final guarantee
+  // 尝试 3：页面完成 —— 最终保证
   if (changeInfo.status === 'complete') {
     applyZoomForWindow(tab.windowId);
   }
@@ -298,7 +296,7 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 
 chrome.windows.onCreated.addListener((w) => {
   if (w.type === 'normal' && w.id != null) {
-    // Short delay for new windows — bounds are sometimes 0,0 right at creation
+    // 新窗口稍作延迟 —— 创建瞬间 bounds 有时是 0,0
     setTimeout(() => applyZoomForWindow(w.id), 200);
   }
 });
@@ -317,7 +315,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
   if (!['enabled','externalDisplayId','laptopZoom','externalZoom'].some((k) => k in changes)) return;
   settings = await loadSettings();
-  // Null out appliedZoom so every window gets re-evaluated on next check
+  // 将 appliedZoom 置空，使每个窗口在下一次检查时重新评估
   for (const [id, s] of windowStateCache) windowStateCache.set(id, { ...s, appliedZoom: null });
   await checkAllWindows();
 });
@@ -330,33 +328,32 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   }
 });
 
-// ─── Messages ─────────────────────────────────────────────────────────────────
+// ─── 消息 ─────────────────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
-  // ── From popup/options: force re-check all windows ──────────────────────
+  // ── 来自弹出页/设置页：强制重新检查所有窗口 ──────────────────────────────
   if (msg.type === 'FORCE_CHECK') {
     windowStateCache.clear();
     checkAllWindows().then(() => sendResponse({ ok: true }));
     return true;
   }
 
-  // ── From content script: window was dragged to a new position ───────────
-  // The content script detected a screenX/screenY change. We only need to
-  // re-check the single window the tab belongs to — much cheaper than
-  // checkAllWindows() and happens within ~500ms of the drag completing.
+  // ── 来自内容脚本：窗口被拖动到新位置 ──────────────────────────────────────
+  // 内容脚本检测到 screenX/screenY 变化。我们只需重新检查该标签页所属的
+  // 单个窗口 —— 比 checkAllWindows() 开销小得多，且在拖动完成后约 500ms 内完成。
   if (msg.type === 'WINDOW_MOVED') {
     const windowId = sender?.tab?.windowId;
     if (!windowId) return;
 
-    // Only act if the window actually changed its display assignment.
-    // applyZoomForWindow's lock + cache will skip if nothing changed.
+    // 仅当窗口实际变更了显示器分配时才处理。
+    // 若无变化，applyZoomForWindow 的锁 + 缓存会跳过。
     applyZoomForWindow(windowId);
-    // No sendResponse needed — fire-and-forget
+    // 无需 sendResponse —— 触发后即忘
     return;
   }
 
-  // ── From popup/options: diagnostics ─────────────────────────────────────
+  // ── 来自弹出页/设置页：诊断 ──────────────────────────────────────────────
   if (msg.type === 'GET_DIAGNOSTICS') {
     (async () => {
       const displays = await getDisplays();
@@ -399,5 +396,5 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
-// ─── Boot ─────────────────────────────────────────────────────────────────────
+// ─── 启动 ─────────────────────────────────────────────────────────────────────
 init();
