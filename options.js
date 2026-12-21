@@ -22,7 +22,6 @@ const externalZoomEl = $('externalZoom');
 const displayList    = $('displayList');
 const refreshBtn     = $('refreshDisplays');
 const saveBtn        = $('saveBtn');
-const forceApplyBtn  = $('forceApplyBtn');
 const saveMsg        = $('saveMsg');
 const diagOutput     = $('diagOutput');
 const refreshDiagBtn = $('refreshDiag');
@@ -73,7 +72,7 @@ function syncToggle() {
 enabledToggle.addEventListener('change', async () => {
   cfg.enabled = enabledToggle.checked;
   syncToggle();
-  await saveCfg(cfg);
+  await persist();
 });
 
 toggleTrack.addEventListener('click', () => {
@@ -104,10 +103,16 @@ function linkSliderNum(rangeEl, numEl, key) {
     cfg[key] = clamp(parseFloat(rangeEl.value));
     numEl.value = cfg[key].toFixed(2);
     highlightZoomPresets();
+    schedulePersist();
   });
   numEl.addEventListener('input', () => {
     const v = parseFloat(numEl.value);
-    if (!isNaN(v) && v >= 0.25 && v <= 5.0) { cfg[key] = v; rangeEl.value = v; highlightZoomPresets(); }
+    if (!isNaN(v) && v >= 0.25 && v <= 5.0) {
+      cfg[key] = v;
+      rangeEl.value = v;
+      highlightZoomPresets();
+      schedulePersist();
+    }
   });
   numEl.addEventListener('blur', () => {
     let v = parseFloat(numEl.value);
@@ -116,6 +121,7 @@ function linkSliderNum(rangeEl, numEl, key) {
     numEl.value = cfg[key].toFixed(2);
     rangeEl.value = cfg[key];
     highlightZoomPresets();
+    persist();
   });
 }
 
@@ -125,6 +131,7 @@ document.querySelectorAll('.zpbtn').forEach((b) => {
     if (b.dataset.for === 'laptop') cfg.laptopZoom = v;
     else cfg.externalZoom = v;
     syncZoomUI();
+    persist();
   });
 });
 
@@ -184,6 +191,7 @@ function renderDisplayList() {
       renderDisplayList();
       syncZoomUI();
       updateStatus();
+      persist();
     });
   });
 }
@@ -233,6 +241,7 @@ function renderSiteList() {
     btn.addEventListener('click', () => {
       cfg.siteList.splice(parseInt(btn.dataset.idx, 10), 1);
       renderSiteList();
+      persist();
     });
   });
 }
@@ -249,9 +258,10 @@ function addSite() {
   if (!exists) cfg.siteList.push({ type, value: v });
   siteInput.value = '';
   renderSiteList();
+  persist();
 }
 
-// ── Save / Force ──────────────────────────────────────────────────────────────
+// ── Auto-save / Force apply ──────────────────────────────────────────────
 
 let saveMsgTimer;
 function showSaveMsg(txt) {
@@ -261,21 +271,42 @@ function showSaveMsg(txt) {
   saveMsgTimer = setTimeout(() => saveMsg.classList.remove('show'), 2500);
 }
 
-async function handleSave() {
-  saveBtn.disabled = true;
-  await saveCfg(cfg);
-  renderDisplayList();
-  showSaveMsg('✓ 已保存');
-  setTimeout(() => saveBtn.disabled = false, 2500);
+// 规范化快照：使用固定键序，避免对象键序差异导致误判「已变更」。
+function snapshot(s) {
+  return JSON.stringify({
+    enabled: s.enabled,
+    externalDisplayId: s.externalDisplayId,
+    laptopZoom: s.laptopZoom,
+    externalZoom: s.externalZoom,
+    siteListMode: s.siteListMode,
+    siteList: s.siteList,
+  });
 }
 
-async function handleForceApply() {
-  forceApplyBtn.disabled = true;
+let persistedSnap = null;
+
+let persistTimer;
+function schedulePersist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(persist, 300);
+}
+
+// 每次设置变更后：自动保存 + 立即强制应用到所有窗口 + 弹出「已保存」提示。
+async function persist(force = false) {
+  clearTimeout(persistTimer);
+  const snap = snapshot(cfg);
+  if (!force && snap === persistedSnap) return;
+  persistedSnap = snap;
   await saveCfg(cfg);
   await sendMsg('FORCE_CHECK');
-  showSaveMsg('✓ 已应用到所有窗口');
-  setTimeout(() => forceApplyBtn.disabled = false, 2500);
-  await runDiag();
+  renderDisplayList();
+  showSaveMsg('✓ 已保存');
+}
+
+async function handleSave() {
+  saveBtn.disabled = true;
+  await persist(true);
+  setTimeout(() => saveBtn.disabled = false, 2500);
 }
 
 // ── Diagnostics ───────────────────────────────────────────────────────────────
@@ -357,6 +388,7 @@ async function fetchDisplays() {
 
 async function init() {
   [cfg, displays] = await Promise.all([loadCfg(), fetchDisplays()]);
+  persistedSnap = snapshot(cfg);
   syncToggle();
   syncZoomUI();
   renderDisplayList();
@@ -364,14 +396,13 @@ async function init() {
   linkSliderNum(laptopRange, laptopZoomEl, 'laptopZoom');
   linkSliderNum(externalRange, externalZoomEl, 'externalZoom');
   siteModeInputs.forEach((r) => r.addEventListener('change', () => {
-    if (r.checked) { cfg.siteListMode = r.value; renderSiteList(); }
+    if (r.checked) { cfg.siteListMode = r.value; renderSiteList(); persist(); }
   }));
   siteAddBtn.addEventListener('click', addSite);
   siteInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); addSite(); }
   });
   saveBtn.addEventListener('click', handleSave);
-  forceApplyBtn.addEventListener('click', handleForceApply);
   refreshBtn.addEventListener('click', async () => {
     refreshBtn.disabled = true;
     displays = await fetchDisplays();
