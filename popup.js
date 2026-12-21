@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5 };
-const STEP = 0.25, MIN = 0.25, MAX = 5.0;
+const STEP = 0.01, MIN = 0.25, MAX = 5.0;
 
 let cfg  = { ...DEFAULTS };
 let diag = null;
