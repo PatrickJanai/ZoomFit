@@ -1,5 +1,5 @@
 /**
- * popup.js — ZoomSense popup controller
+ * popup.js — ZoomFit popup controller
  */
 
 'use strict';

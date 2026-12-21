@@ -1,5 +1,5 @@
 /**
- * options.js — ZoomSense settings page
+ * options.js — ZoomFit settings page
  */
 
 'use strict';

@@ -1,5 +1,5 @@
 /**
- * background.js — ZoomSense Service Worker v1.2.0
+ * background.js — ZoomFit Service Worker v1.2.0
  *
  * v1.2.0 变更：
  *  新增  — 缩放范围（仅指定网站）：新增 siteListMode 与 siteList 设置。
@@ -26,7 +26,7 @@
 
 'use strict';
 
-const POLL_ALARM_NAME = 'zoomSense_poll';
+const POLL_ALARM_NAME = 'zoomFit_poll';
 
 const DEFAULT_SETTINGS = {
   enabled:           true,

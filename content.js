@@ -1,5 +1,5 @@
 /**
- * content.js — ZoomSense 位置监视器
+ * content.js — ZoomFit 位置监视器
  *
  * 在每个标签页的 document_start 阶段运行。每 500ms 轮询一次
  * window.screenX / window.screenY。当这些值发生变化时，说明窗口已被拖动或
@@ -57,7 +57,7 @@
         failCount++;
         if (failCount >= MAX_FAILS) {
           clearInterval(intervalId);
-          console.debug('[ZoomSense] 内容脚本已停止 — 扩展上下文已失效');
+          console.debug('[ZoomFit] 内容脚本已停止 — 扩展上下文已失效');
         }
       } else {
         failCount = 0; // 成功时重置
