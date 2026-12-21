@@ -32,7 +32,8 @@ const siteType       = $('siteType');
 const siteAddBtn     = $('siteAddBtn');
 const siteListEl     = $('siteList');
 
-function fmt(v)   { return parseFloat(v).toFixed(2) + '×'; }
+function fmt(v)   { return pct(v) + '%'; }
+function pct(v)   { return Math.round(parseFloat(v) * 100); }
 function clamp(v) { return Math.max(0.25, Math.min(5.0, v)); }
 function esc(s)   { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -84,9 +85,9 @@ toggleTrack.addEventListener('click', () => {
 
 function syncZoomUI() {
   laptopRange.value    = cfg.laptopZoom;
-  laptopZoomEl.value   = cfg.laptopZoom.toFixed(2);
+  laptopZoomEl.value   = pct(cfg.laptopZoom);
   externalRange.value  = cfg.externalZoom;
-  externalZoomEl.value = cfg.externalZoom.toFixed(2);
+  externalZoomEl.value = pct(cfg.externalZoom);
   highlightZoomPresets();
 }
 
@@ -101,24 +102,24 @@ function highlightZoomPresets() {
 function linkSliderNum(rangeEl, numEl, key) {
   rangeEl.addEventListener('input', () => {
     cfg[key] = clamp(parseFloat(rangeEl.value));
-    numEl.value = cfg[key].toFixed(2);
+    numEl.value = pct(cfg[key]);
     highlightZoomPresets();
     schedulePersist();
   });
   numEl.addEventListener('input', () => {
-    const v = parseFloat(numEl.value);
-    if (!isNaN(v) && v >= 0.25 && v <= 5.0) {
-      cfg[key] = v;
-      rangeEl.value = v;
+    const p = parseFloat(numEl.value);
+    if (!isNaN(p) && p >= 25 && p <= 500) {
+      cfg[key] = clamp(p / 100);
+      rangeEl.value = cfg[key];
       highlightZoomPresets();
       schedulePersist();
     }
   });
   numEl.addEventListener('blur', () => {
-    let v = parseFloat(numEl.value);
-    if (isNaN(v)) v = cfg[key];
-    cfg[key] = clamp(v);
-    numEl.value = cfg[key].toFixed(2);
+    let p = parseFloat(numEl.value);
+    if (isNaN(p)) p = pct(cfg[key]);
+    cfg[key] = clamp(p / 100);
+    numEl.value = pct(cfg[key]);
     rangeEl.value = cfg[key];
     highlightZoomPresets();
     persist();
@@ -174,7 +175,7 @@ function renderDisplayList() {
         <div class="disp-meta">
           <span>${b.width} × ${b.height}</span>
           <span>(${b.left}, ${b.top})</span>
-          <span>缩放 ${d.deviceScaleFactor || 1}×</span>
+          <span>缩放 ${pct(d.deviceScaleFactor || 1)}%</span>
           <span class="mono">${esc(d.id)}</span>
         </div>
       </div>
@@ -348,7 +349,7 @@ async function runDiag() {
     const isExt = d.id === sw.externalDisplayId;
     h += row(
       `<span class="mono">${esc(d.id)}</span>`,
-      `${esc(d.name||'?')} — ${d.bounds.width}×${d.bounds.height} @ (${d.bounds.left},${d.bounds.top}) ×${d.deviceScaleFactor||1}`
+      `${esc(d.name||'?')} — ${d.bounds.width}×${d.bounds.height} @ (${d.bounds.left},${d.bounds.top}) 缩放 ${pct(d.deviceScaleFactor||1)}%`
       + (isExt ? ' <span class="tag tag-ext">副屏</span>' : '')
       + (d.isPrimary ? ' <span class="tag" style="background:rgba(255,255,255,0.4);color:var(--txt-3)">主屏</span>' : '')
     );

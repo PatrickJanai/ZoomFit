@@ -32,7 +32,7 @@ const settingsBtn      = $('settingsBtn');
 const diagBtn          = $('diagBtn');
 const toast            = $('toast');
 
-function fmt(v) { return parseFloat(v).toFixed(2) + '×'; }
+function fmt(v) { return Math.round(parseFloat(v) * 100) + '%'; }
 function clamp(v) { return Math.max(MIN, Math.min(MAX, Math.round(v * 100) / 100)); }
 
 let toastTimer;
