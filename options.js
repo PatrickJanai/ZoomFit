@@ -232,7 +232,7 @@ function renderDisplayList() {
         <svg width="48" height="36" viewBox="0 0 48 36" fill="none">
           <rect x="2" y="2" width="44" height="28" rx="3"
             stroke="${isSel ? 'var(--blue)' : 'var(--border)'}" stroke-width="2"
-            fill="${isSel ? 'rgba(134,168,207,0.12)' : 'rgba(var(--sheen-rgb),0.25)'}"/>
+            fill="${isSel ? 'rgba(59,130,246,0.14)' : 'rgba(var(--sheen-rgb),0.25)'}"/>
           <line x1="16" y1="30" x2="16" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
           <line x1="32" y1="30" x2="32" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
           <line x1="10" y1="33" x2="38" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
