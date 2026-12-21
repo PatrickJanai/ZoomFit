@@ -4,7 +4,7 @@
 
 'use strict';
 
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, presets: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0], displayNames: {} };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, presets: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0], displayNames: {}, theme: 'light' };
 const STEP = 0.01, MIN = 0.25, MAX = 5.0;
 
 let cfg  = { ...DEFAULTS };
@@ -13,6 +13,8 @@ let diag = null;
 const $  = (id) => document.getElementById(id);
 const enabledToggle    = $('enabledToggle');
 const toggleTrack      = document.querySelector('.toggle-track');
+const themeBtn         = $('themeBtn');
+const themeIcon        = $('themeIcon');
 const statusBar        = $('statusBar');
 const statusText       = $('statusText');
 const laptopCard       = $('laptopCard');
@@ -40,6 +42,15 @@ function showToast(msg, type = 'ok') {
   toast.className   = `toast show ${type}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  cfg.theme = t;
+  document.documentElement.dataset.theme = t;
+  themeIcon.src = t === 'dark' ? 'icons/moon.png' : 'icons/light.png';
+  themeIcon.alt = t === 'dark' ? '深色模式' : '浅色模式';
+  themeBtn.title = t === 'dark' ? '切换到浅色模式' : '切换到深色模式';
 }
 
 function loadCfg() { return new Promise((r) => chrome.storage.local.get(DEFAULTS, r)); }
@@ -206,8 +217,14 @@ presets.addEventListener('click', (e) => {
 
 settingsBtn.addEventListener('click', () => { chrome.runtime.openOptionsPage(); window.close(); });
 
+themeBtn.addEventListener('click', async () => {
+  applyTheme(cfg.theme === 'dark' ? 'light' : 'dark');
+  await saveCfg({ theme: cfg.theme });
+});
+
 async function init() {
   [cfg, diag] = await Promise.all([loadCfg(), sendMsg('GET_DIAGNOSTICS')]);
+  applyTheme(cfg.theme);
   render();
 }
 

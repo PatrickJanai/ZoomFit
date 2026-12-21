@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_PRESETS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [], presets: [...DEFAULT_PRESETS], displayNames: {} };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [], presets: [...DEFAULT_PRESETS], displayNames: {}, theme: 'light' };
 
 let cfg      = { ...DEFAULTS };
 let displays = [];
@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id);
 
 const enabledToggle  = $('enabledToggle');
 const toggleTrack    = document.querySelector('.toggle-track');
+const themeBtn       = $('themeBtn');
+const themeIcon      = $('themeIcon');
 const statusBar      = $('statusBar');
 const statusText     = $('statusText');
 const laptopRange    = $('laptopRange');
@@ -40,6 +42,15 @@ function fmt(v)   { return pct(v) + '%'; }
 function pct(v)   { return Math.round(parseFloat(v) * 100); }
 function clamp(v) { return Math.max(0.25, Math.min(5.0, v)); }
 function esc(s)   { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  cfg.theme = t;
+  document.documentElement.dataset.theme = t;
+  themeIcon.src = t === 'dark' ? 'icons/moon.png' : 'icons/light.png';
+  themeIcon.alt = t === 'dark' ? '深色模式' : '浅色模式';
+  themeBtn.title = t === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+}
 
 function normalizePresets(arr) {
   const out = [];
@@ -94,6 +105,11 @@ enabledToggle.addEventListener('change', async () => {
 toggleTrack.addEventListener('click', () => {
   enabledToggle.checked = !enabledToggle.checked;
   enabledToggle.dispatchEvent(new Event('change'));
+});
+
+themeBtn.addEventListener('click', async () => {
+  applyTheme(cfg.theme === 'dark' ? 'light' : 'dark');
+  await saveCfg({ theme: cfg.theme });
 });
 
 // ── Zoom controls ─────────────────────────────────────────────────────────────
@@ -216,7 +232,7 @@ function renderDisplayList() {
         <svg width="48" height="36" viewBox="0 0 48 36" fill="none">
           <rect x="2" y="2" width="44" height="28" rx="3"
             stroke="${isSel ? 'var(--blue)' : 'var(--border)'}" stroke-width="2"
-            fill="${isSel ? 'rgba(134,168,207,0.12)' : 'rgba(255,255,255,0.25)'}"/>
+            fill="${isSel ? 'rgba(134,168,207,0.12)' : 'rgba(var(--sheen-rgb),0.25)'}"/>
           <line x1="16" y1="30" x2="16" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
           <line x1="32" y1="30" x2="32" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
           <line x1="10" y1="33" x2="38" y2="33" stroke="${isSel?'var(--blue)':'var(--border)'}" stroke-width="2" stroke-linecap="round"/>
@@ -535,7 +551,7 @@ async function runDiag() {
       `<span class="mono">${esc(d.id)}</span>`,
       `${esc(d.name||'?')} — ${d.bounds.width}×${d.bounds.height} @ (${d.bounds.left},${d.bounds.top}) 缩放 ${pct(d.deviceScaleFactor||1)}%`
       + (isExt ? ' <span class="tag tag-ext">副屏</span>' : '')
-      + (d.isPrimary ? ' <span class="tag" style="background:rgba(255,255,255,0.4);color:var(--txt-3)">主屏</span>' : '')
+      + (d.isPrimary ? ' <span class="tag" style="background:rgba(var(--sheen-rgb),0.4);color:var(--txt-3)">主屏</span>' : '')
     );
   });
 
@@ -582,6 +598,7 @@ async function init() {
   [cfg, displays] = await Promise.all([loadCfg(), fetchDisplays()]);
   cfg.presets = normalizePresets(cfg.presets);
   persistedSnap = snapshot(cfg);
+  applyTheme(cfg.theme);
   syncToggle();
   syncZoomUI();
   renderDisplayList();

@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ZoomFit — 设置</title>
   <link rel="stylesheet" href="options.css">
+  <script>
+    // 尽早应用已保存的主题，避免打开设置页时闪烁
+    try {
+      chrome.storage.local.get({ theme: 'light' }, (s) => {
+        document.documentElement.dataset.theme = s.theme === 'dark' ? 'dark' : 'light';
+      });
+    } catch (_) {}
+  </script>
 </head>
 <body>
   <div class="page">
@@ -27,10 +35,15 @@
           <p>根据 Chrome 所在显示器自动调整标签页缩放</p>
         </div>
       </div>
-      <label class="toggle-label">
-        <input type="checkbox" id="enabledToggle">
-        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-      </label>
+      <div class="header-actions">
+        <button class="theme-btn" id="themeBtn" type="button" title="切换主题" aria-label="切换主题">
+          <img id="themeIcon" src="icons/light.png" alt="">
+        </button>
+        <label class="toggle-label">
+          <input type="checkbox" id="enabledToggle">
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        </label>
+      </div>
     </header>
 
     <div class="status-bar" id="statusBar">
