@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS = {
   siteListMode:      'all',   // 'all' = 缩放所有网站；'whitelist' = 仅缩放指定网站
   siteList:          [],      // 白名单域名/URL 列表
   presets:           [0.75, 1.0, 1.25, 1.5, 1.75, 2.0], // 弹出面板「快速预设」按钮
+  displayNames:      {},      // 显示器自定义名称 { displayId: 名称 }
 };
 
 // ─── 设置门控 ────────────────────────────────────────────────────────────────

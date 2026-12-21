@@ -199,7 +199,7 @@ body {
 
 .dcard-icon  { color: var(--txt-3); transition: color 0.2s; }
 .dcard-name  { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--txt-3); transition: color 0.2s; }
-.dcard-zoom  { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; color: var(--txt); transition: color 0.2s; cursor: text; }
+.dcard-stepper { display: flex; align-items: center; gap: 4px; }
 
 /* active = current display */
 .dcard.active {
@@ -208,16 +208,16 @@ body {
 }
 .dcard.active .dcard-icon  { color: var(--blue); }
 .dcard.active .dcard-name  { color: var(--blue-dk); }
-.dcard.active .dcard-zoom  { color: var(--blue-dk); }
+.dcard.active .step-val  { color: var(--blue-dk); }
 
 /* external card default tint */
 .dcard-ext:not(.active) .dcard-icon { color: var(--blue); opacity: 0.6; }
 
 .dcard.unset { opacity: 0.45; }
-.dcard.unset .dcard-zoom { font-size: 10px; color: var(--txt-3); letter-spacing: 0; }
+.dcard.unset .step-val { font-size: 10px; color: var(--txt-3); letter-spacing: 0; }
 
 .zoom-edit {
-  width: 58px;
+  width: 52px;
   background: var(--bg);
   border: none;
   border-radius: var(--r8);
@@ -229,7 +229,7 @@ body {
   color: var(--txt);
   text-align: center;
   outline: none;
-  padding: 3px 4px;
+  padding: 4px 2px;
   -moz-appearance: textfield;
 }
 .zoom-edit::-webkit-inner-spin-button,
@@ -300,8 +300,10 @@ body {
   background: var(--bg); border-radius: var(--r8);
   box-shadow: var(--in);
   padding: 4px 4px;
+  cursor: text;
 }
 .step-val.ext { color: var(--blue-dk); }
+.step-val.editing { padding: 0; background: transparent; box-shadow: none; }
 
 /* ── PRESETS ────────────────────────────────────────────────────────────── */
 .presets-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }

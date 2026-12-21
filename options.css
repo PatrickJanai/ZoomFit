@@ -398,6 +398,26 @@ body {
 .disp-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
 .disp-name     { font-size: 13px; font-weight: 700; color: var(--txt); }
 
+.disp-name-edit { display: inline-flex; align-items: center; gap: 4px; cursor: text; }
+.disp-name-edit:hover { color: var(--blue-dk); }
+.disp-edit-ic { opacity: 0.5; flex-shrink: 0; }
+.disp-name-edit:hover .disp-edit-ic { opacity: 1; }
+
+.disp-name-input {
+  width: 132px;
+  padding: 2px 7px;
+  background: var(--bg);
+  border: none;
+  border-radius: 6px;
+  box-shadow: var(--in);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--txt);
+  outline: none;
+}
+.disp-name-input:focus { box-shadow: var(--in), 0 0 0 2px rgba(134,168,207,0.4); }
+
 .badge {
   font-size: 9px; font-weight: 800; padding: 2px 7px;
   border-radius: var(--rpill); text-transform: uppercase; letter-spacing: 0.4px;

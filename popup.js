@@ -4,7 +4,7 @@
 
 'use strict';
 
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, presets: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0] };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, presets: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0], displayNames: {} };
 const STEP = 0.01, MIN = 0.25, MAX = 5.0;
 
 let cfg  = { ...DEFAULTS };
@@ -20,8 +20,7 @@ const externalCard     = $('externalCard');
 const laptopCardZoom   = $('laptopCardZoom');
 const externalCardZoom = $('externalCardZoom');
 const externalCardName = $('externalCardName');
-const laptopVal        = $('laptopVal');
-const externalVal      = $('externalVal');
+const laptopCardName   = $('laptopCardName');
 const laptopMinus      = $('laptopMinus');
 const laptopPlus       = $('laptopPlus');
 const externalMinus    = $('externalMinus');
@@ -33,6 +32,7 @@ const toast            = $('toast');
 
 function fmt(v) { return Math.round(parseFloat(v) * 100) + '%'; }
 function clamp(v) { return Math.max(MIN, Math.min(MAX, Math.round(v * 100) / 100)); }
+function truncName(n) { return n && n.length > 11 ? n.slice(0, 10) + '…' : n; }
 
 let toastTimer;
 function showToast(msg, type = 'ok') {
@@ -80,21 +80,26 @@ function editZoom(el, key) {
   input.inputMode = 'numeric';
 
   el.textContent = '';
+  el.classList.add('editing');
   el.appendChild(input);
 
   let done = false;
+  function finish() {
+    el.classList.remove('editing');
+    render();
+  }
   function commit() {
     if (done) return;
     done = true;
     const p = parseInt(input.value, 10);
     if (!isNaN(p)) cfg[key] = clamp(p / 100);
-    render();
+    finish();
     applyNow();
   }
   function cancel() {
     if (done) return;
     done = true;
-    render();
+    finish();
   }
 
   input.addEventListener('blur', commit);
@@ -111,25 +116,23 @@ function render() {
   enabledToggle.checked = cfg.enabled;
   toggleTrack.classList.toggle('on', cfg.enabled);
 
-  laptopVal.textContent        = fmt(cfg.laptopZoom);
-  externalVal.textContent      = fmt(cfg.externalZoom);
   laptopCardZoom.textContent   = fmt(cfg.laptopZoom);
   externalCardZoom.textContent = cfg.externalDisplayId ? fmt(cfg.externalZoom) : '未设置';
 
   laptopMinus.disabled   = cfg.laptopZoom   <= MIN;
   laptopPlus.disabled    = cfg.laptopZoom   >= MAX;
-  externalMinus.disabled = cfg.externalZoom <= MIN;
-  externalPlus.disabled  = cfg.externalZoom >= MAX;
+  externalMinus.disabled = !cfg.externalDisplayId || cfg.externalZoom <= MIN;
+  externalPlus.disabled  = !cfg.externalDisplayId || cfg.externalZoom >= MAX;
 
-  if (diag && cfg.externalDisplayId) {
-    const d = diag.displays.find((x) => x.id === cfg.externalDisplayId);
-    if (d) {
-      const n = (d.name || '副显示器').replace(/\(.*?\)/g, '').trim();
-      externalCardName.textContent = n.length > 11 ? n.slice(0, 10) + '…' : n;
-    }
-  } else {
-    externalCardName.textContent = '副显示器';
+  let laptopName = '主显示器';
+  let extName    = '副显示器';
+  if (diag && cfg.displayNames) {
+    const primary = diag.displays.find((d) => d.isPrimary);
+    if (primary && cfg.displayNames[primary.id]) laptopName = cfg.displayNames[primary.id];
+    if (cfg.externalDisplayId && cfg.displayNames[cfg.externalDisplayId]) extName = cfg.displayNames[cfg.externalDisplayId];
   }
+  laptopCardName.textContent   = truncName(laptopName);
+  externalCardName.textContent = truncName(extName);
 
   let activeDisplayId = null;
   if (diag) {

@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_PRESETS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [], presets: [...DEFAULT_PRESETS] };
+const DEFAULTS = { enabled: true, externalDisplayId: null, laptopZoom: 1.0, externalZoom: 1.5, siteListMode: 'all', siteList: [], presets: [...DEFAULT_PRESETS], displayNames: {} };
 
 let cfg      = { ...DEFAULTS };
 let displays = [];
@@ -71,7 +71,7 @@ function updateStatus() {
     statusText.textContent = '已启用 — 请在下方选择副显示器';
   } else {
     const d = displays.find((x) => x.id === cfg.externalDisplayId);
-    const name = d ? (d.name || cfg.externalDisplayId) : cfg.externalDisplayId;
+    const name = d ? displayNameFor(d) : cfg.externalDisplayId;
     statusBar.className = 'status-bar s-ext';
     statusText.textContent = `已启用 — "${esc(name)}" 为副显示器 (${fmt(cfg.externalZoom)})`;
   }
@@ -153,6 +153,51 @@ document.querySelectorAll('.zpbtn').forEach((b) => {
 
 // ── Display list ──────────────────────────────────────────────────────────────
 
+function displayNameFor(d) {
+  const custom = cfg.displayNames && cfg.displayNames[d.id];
+  return custom || d.name || '显示器';
+}
+
+function editDisplayName(el, displayId) {
+  if (el.querySelector('.disp-name-input')) return;
+  const current = (cfg.displayNames && cfg.displayNames[displayId]) || '';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = current;
+  input.placeholder = '输入名称';
+  input.maxLength = 20;
+  input.className = 'disp-name-input';
+
+  el.textContent = '';
+  el.appendChild(input);
+
+  let done = false;
+  function commit() {
+    if (done) return;
+    done = true;
+    const v = input.value.trim();
+    if (!cfg.displayNames) cfg.displayNames = {};
+    if (v) cfg.displayNames[displayId] = v;
+    else delete cfg.displayNames[displayId];
+    renderDisplayList();
+    persist();
+  }
+  function cancel() {
+    if (done) return;
+    done = true;
+    renderDisplayList();
+  }
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+  });
+
+  input.focus();
+  input.select();
+}
+
 function renderDisplayList() {
   if (!displays.length) {
     displayList.innerHTML = '<p class="diag-idle">未检测到显示器。请点击刷新。</p>';
@@ -183,7 +228,12 @@ function renderDisplayList() {
       </div>
       <div>
         <div class="disp-name-row">
-          <span class="disp-name">${esc(d.name || '显示器')}</span>
+          <span class="disp-name disp-name-edit" data-id="${esc(d.id)}" title="点击修改名称">
+            ${esc(displayNameFor(d))}
+            <svg class="disp-edit-ic" width="11" height="11" viewBox="0 0 24 24" fill="none">
+              <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/>
+            </svg>
+          </span>
           ${d.isPrimary ? '<span class="badge badge-primary">主屏</span>' : ''}
           ${isSel       ? '<span class="badge badge-external">副屏</span>' : ''}
         </div>
@@ -209,6 +259,10 @@ function renderDisplayList() {
       updateStatus();
       persist();
     });
+  });
+
+  displayList.querySelectorAll('.disp-name-edit').forEach((el) => {
+    el.addEventListener('click', () => editDisplayName(el, el.dataset.id));
   });
 }
 
@@ -416,6 +470,7 @@ function snapshot(s) {
     siteListMode: s.siteListMode,
     siteList: s.siteList,
     presets: normalizePresets(s.presets),
+    displayNames: s.displayNames || {},
   });
 }
 
