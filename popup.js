@@ -196,11 +196,6 @@ enabledToggle.addEventListener('change', async () => {
   await saveCfg(cfg);
 });
 
-toggleTrack.addEventListener('click', () => {
-  enabledToggle.checked = !enabledToggle.checked;
-  enabledToggle.dispatchEvent(new Event('change'));
-});
-
 laptopMinus.addEventListener('click',   () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   - STEP); render(); applyNow(); });
 laptopPlus.addEventListener('click',    () => { cfg.laptopZoom   = clamp(cfg.laptopZoom   + STEP); render(); applyNow(); });
 externalMinus.addEventListener('click', () => { cfg.externalZoom = clamp(cfg.externalZoom - STEP); render(); applyNow(); });

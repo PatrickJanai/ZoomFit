@@ -103,11 +103,6 @@ enabledToggle.addEventListener('change', async () => {
   await persist();
 });
 
-toggleTrack.addEventListener('click', () => {
-  enabledToggle.checked = !enabledToggle.checked;
-  enabledToggle.dispatchEvent(new Event('change'));
-});
-
 themeBtn.addEventListener('click', async () => {
   applyTheme(cfg.theme === 'dark' ? 'light' : 'dark');
   await saveCfg({ theme: cfg.theme });
